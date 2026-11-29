@@ -497,6 +497,10 @@ button, .btn, a, input, select { touch-action: manipulation; }
 body.is-logged-in [data-auth="in"] {
   display: flex !important; /* mostly for flex buttons/links */
 }
+body.is-logged-in section[data-auth="in"],
+body.is-logged-in .account-panel[data-auth="in"] {
+  display: block !important;
+}
 body.is-logged-in .account-dropdown [data-auth="in"] {
   display: block !important;
 }

@@ -38,6 +38,7 @@ class SecurityHeadersMiddleware:
                 "connect-src 'self' https://api.alquran.cloud https://api.aladhan.com "
                 "https://cdn.islamic.network https://everyayah.com https://*.mp3quran.net "
                 "https://download.quranplayermp3.com https://cdn.jsdelivr.net "
+                "https://fonts.googleapis.com https://fonts.gstatic.com "
                 "https://ipapi.co https://get.geojs.io "
                 "https://nur-quran.onrender.com https://*.netlify.app",
                 "object-src 'none'",

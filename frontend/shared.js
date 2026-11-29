@@ -826,7 +826,7 @@ function schedulePrayer(t) {
 function showAdhan(nm, time) {
   const b = document.getElementById('adhan'); if (!b) return;
   set('adn', `Time for ${nm} Prayer`); set('ads', `${time} — ${nm} prayer time`);
-  var savedReciter = localStorage.getItem('adhan_reciter') || 'mishary_alafasy';
+  var savedReciter = NoorStorage.get('adhan_reciter', 'mishary_alafasy') || 'mishary_alafasy';
   var sel = document.getElementById('adhanReciterSel');
   if (sel) sel.value = savedReciter;
   b.classList.add('show');
@@ -986,6 +986,9 @@ const NoorAuth = (function () {
       ['nq_session_hint', 'nq_username_hint', 'username', 'access_token', 'refresh_token', 'nq_access_token', 'nq_refresh_token', 'prayer_cache'].forEach(function (k) {
         localStorage.removeItem(k);
       });
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf('prayer_cache_') === 0) localStorage.removeItem(k);
+      });
     } catch (e) { /* ignore */ }
     _syncUIState();
   }
@@ -1088,8 +1091,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       });
     });
 
-    var savedAdhan = null;
-    try { savedAdhan = localStorage.getItem('adhan_reciter'); } catch (e) { /* ignore */ }
+    var savedAdhan = NoorStorage.get('adhan_reciter', null);
     var adhanSel = document.getElementById('adhanReciterSel');
     if (adhanSel) {
       if (savedAdhan) adhanSel.value = savedAdhan;
@@ -1138,7 +1140,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       } else if (action === 'reload') {
         window.location.reload();
       } else if (action === 'go-quran') {
-        window.location.href = 'quran.html';
+        window.location.href = '/pages/quran.html';
       } else if (action === 'filter-reset' && typeof window.filterS === 'function') {
         window.filterS('');
       } else if (action === 'open-surah' && typeof window.openS === 'function') {
@@ -1410,8 +1412,8 @@ window.shareAyah = async function(surahNum, ayahNum, arText, trText) {
 }
 
 // ── READING CONTROLS ──
-var _currentFontSize = (typeof localStorage !== 'undefined' ? parseFloat(localStorage.getItem('quran_font_size')) : 0) || 1.8;
-var _currentViewMode = (typeof localStorage !== 'undefined' && localStorage.getItem('quran_view_mode')) || 'both';
+var _currentFontSize = parseFloat(NoorStorage.get('quran_font_size', 1.8)) || 1.8;
+var _currentViewMode = NoorStorage.get('quran_view_mode', 'both') || 'both';
 
 function applyReadingSettings() {
   if (typeof document === 'undefined') return;
@@ -1974,7 +1976,7 @@ function updateMediaSession(surahTitle, ayahNum, reciterName) {
         if (aud && details.seekTime) aud.currentTime = details.seekTime;
       });
     } catch (e) {
-      console.warn('Saving local bookmarks failed:', e);
+      console.warn('MediaSession metadata setup failed:', e);
     }
   }
 }

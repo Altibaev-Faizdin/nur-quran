@@ -350,6 +350,8 @@ function _playWithCascade(urls, onFail) {
 
 // ── Load Surah Ayahs ───────────────────────────────────────────────────────
 async function loadSurahAyahs(n, autoPlay = true) {
+  const playerBox = document.getElementById('playerBox');
+  if (playerBox) playerBox.classList.remove('is-collapsed');
   PlayerState.surahNum = n;
   PlayerState.ayahNum  = 0;
   PlayerState.ayahData = [];
@@ -629,6 +631,8 @@ function stopReciter() {
 function closePlayerBar() {
   stopReciter();
   if (_abar) _abar.classList.remove('show');
+  const playerBox = document.getElementById('playerBox');
+  if (playerBox) playerBox.classList.add('is-collapsed');
 }
 
 function setVolume() {

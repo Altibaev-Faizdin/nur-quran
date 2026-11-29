@@ -1131,6 +1131,9 @@
   line-height: 1.8;
   margin-bottom: 12px;
 }
+.player-wrap.is-collapsed {
+  display: none;
+}
 .player-wrap {
   max-width: 620px;
   margin: 0 auto 60px;
@@ -1829,6 +1832,11 @@
   border: 1px solid rgba(241, 196, 15, 0.3);
   color: #facc15;
 }
+.page-hadith .hadith-grade.daif {
+  background: rgba(231, 76, 60, 0.15);
+  border: 1px solid rgba(231, 76, 60, 0.35);
+  color: #f87171;
+}
 .page-hadith .hadith-arabic {
   font-family: 'Amiri Quran', serif;
   font-size: 1.35rem;
@@ -2107,6 +2115,17 @@
   font-size: 0.85rem;
   color: var(--soft);
   margin-top: 10px;
+}
+.page-hijri .event-countdown {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(124, 184, 255, 0.14);
+  border: 1px solid rgba(124, 184, 255, 0.35);
+  color: var(--blue-accent);
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 .page-hijri .countdown-item {
   background: rgba(124, 184, 255, 0.1);

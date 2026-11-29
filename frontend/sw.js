@@ -8,7 +8,7 @@
  * - Auth Requests: Completely bypassed from caching
  */
 
-const CACHE_NAME = 'noor-quran-v3.0';
+const CACHE_NAME = 'noor-quran-v3.1';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -130,7 +130,7 @@ self.addEventListener('fetch', (event) => {
           }
           return networkRes;
         })
-        .catch(() => caches.match(req, { ignoreSearch: true }))
+        .catch(() => caches.match(req))
     );
     return;
   }
@@ -147,16 +147,16 @@ self.addEventListener('fetch', (event) => {
     url.hostname.includes('fonts.gstatic.com')
   ) {
     event.respondWith(
-      caches.match(req, { ignoreSearch: true }).then((cachedRes) => {
+      caches.match(req, { ignoreSearch: url.origin === self.location.origin }).then((cachedRes) => {
         const fetchPromise = fetch(req)
           .then((networkRes) => {
-            if (networkRes && networkRes.status === 200) {
+            if (networkRes && (networkRes.status === 200 || networkRes.type === 'opaque')) {
               const clone = networkRes.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
             }
             return networkRes;
           })
-          .catch(() => cachedRes);
+          .catch(() => cachedRes || Response.error());
 
         return cachedRes || fetchPromise;
       })
