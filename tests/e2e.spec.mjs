@@ -144,8 +144,9 @@ test('reciter page stages surahs, enforces availability badges, and offline Qura
 }) => {
   await page.goto(`${BASE_URL}/pages/reciter.html?id=sherif_mostafa`, { waitUntil: 'networkidle' });
   await expect(page.locator('#reciterName')).toHaveText('Sherif Mostafa');
-  await expect(page.locator('#infoSurahs')).toHaveText('8');
+  await expect(page.locator('#infoSurahs')).toHaveText('42 / 114');
   await expect(page.locator('#sb-65')).not.toHaveClass(/unavailable/);
+  await expect(page.locator('#sb-36')).not.toHaveClass(/unavailable/);
   await expect(page.locator('#sb-2')).toHaveClass(/unavailable/);
 
   // Load Surah 1 on quran.html online (cached to IndexedDB), then switch offline & verify readable

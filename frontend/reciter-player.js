@@ -65,122 +65,14 @@ function _getReciterServer() {
   return rec ? rec.server : 'https://server8.mp3quran.net/afs/';
 }
 
-// ── 10 Reciters Audio Configurations & Multi-CDN Fallbacks ────────────────
-const RECITER_AUDIO_CONFIG = {
-  abdulbasit: {
-    mode: 'full_surah',
-    servers: [
-      'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/',
-      'https://server7.mp3quran.net/basit/',
-      'https://download.quranplayermp3.com/quran/mix/Abdul-Basit/'
-    ]
-  },
-  ghamdi: {
-    mode: 'full_surah',
-    servers: [
-      'https://cdn.mp3quran.net/audio/saad-ghamdi/r1/',
-      'https://server7.mp3quran.net/s_gmd/',
-      'https://download.quranplayermp3.com/quran/mix/Saad-Al-Ghamdi/'
-    ]
-  },
-  minshawi: {
-    mode: 'full_surah',
-    servers: [
-      'https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/',
-      'https://server10.mp3quran.net/minsh/',
-      'https://download.quranplayermp3.com/quran/mix/Mohamed-Siddiq-El-Minshawi/'
-    ]
-  },
-  maher: {
-    mode: 'full_surah',
-    servers: [
-      'https://cdn.mp3quran.net/audio/maher-muaiqly/r1/',
-      'https://server12.mp3quran.net/maher/',
-      'https://download.quranplayermp3.com/quran/mix/Maher-Al-Muaiqly/'
-    ]
-  },
-  mishary_alafasy: {
-    mode: 'full_surah',
-    servers: [
-      'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/',
-      'https://server8.mp3quran.net/afs/',
-      'https://download.quranplayermp3.com/quran/mix/Mishary-Rashid-Alafasy/'
-    ]
-  },
-  yasser_dosari: {
-    mode: 'full_surah',
-    servers: [
-      'https://cdn.mp3quran.net/audio/yasser-dosari/r1/',
-      'https://server11.mp3quran.net/yasser/',
-      'https://download.quranplayermp3.com/quran/mix/Yasser-Al-Dosari/'
-    ]
-  },
-  islam_sobhi: {
-    mode: 'full_surah',
-    servers: [
-      'https://cdn.mp3quran.net/audio/islam-sobhi/r1/',
-      'https://server14.mp3quran.net/islam/Rewayat-Hafs-A-n-Assem/',
-      'https://download.quranplayermp3.com/quran/mix/Islam-Sobhi/'
-    ]
-  },
-  raad_kurdi: {
-    mode: 'full_surah',
-    servers: [
-      'https://cdn.mp3quran.net/audio/raad-kurdi/r1/',
-      'https://server6.mp3quran.net/kurdi/',
-      'https://download.quranplayermp3.com/quran/mix/Raad-Al-Kurdi/'
-    ]
-  },
-  sherif_mostafa: {
-    mode: 'full_surah',
-    servers: [
-      'https://server6.mp3quran.net/shrf/',
-      'https://download.quranplayermp3.com/quran/mix/Sherif-Mostafa/',
-      '/audio/sherif_mostafa/'
-    ]
-  },
-  abdurrahman_mossad: {
-    mode: 'full_surah',
-    servers: [
-      'https://server16.mp3quran.net/mossad/',
-      'https://download.quranplayermp3.com/quran/mix/Abdul-Rahman-Mosad/',
-      '/audio/abdurrahman_mossad/'
-    ]
-  }
-};
-
 function _getReciterSurahUrls(surahNum) {
   const recId = _getReciterId();
+  if (typeof window !== 'undefined' && typeof window.getReciterSurahCandidates === 'function') {
+    return window.getReciterSurahCandidates(recId, surahNum);
+  }
   const surahStr = String(surahNum).padStart(3, '0');
-  const urls = [];
-
-  if (typeof window !== 'undefined' && window.NQ_AUDIO_CDN_BASE) {
-    urls.push(String(window.NQ_AUDIO_CDN_BASE).replace(/\/+$/, '') + '/' + recId + '/' + surahStr + '.mp3');
-  }
-
-  const cfg = RECITER_AUDIO_CONFIG[recId];
-  const isPagesDir = typeof window !== 'undefined' && window.location && window.location.pathname.includes('/pages/');
-
-  if (cfg && cfg.servers) {
-    cfg.servers.forEach(srv => {
-      if (!srv) return;
-      if (srv.startsWith('http://') || srv.startsWith('https://')) {
-        urls.push(srv + surahStr + '.mp3');
-      } else {
-        const cleanPath = srv.replace(/^\.\.\//, '').replace(/^\//, '');
-        const relPrefix = isPagesDir ? '../' : '';
-        urls.push(relPrefix + cleanPath + surahStr + '.mp3');
-      }
-    });
-  }
-
   const baseSrv = _getReciterServer();
-  if (baseSrv) {
-    const srvUrl = baseSrv + surahStr + '.mp3';
-    if (!urls.includes(srvUrl)) urls.push(srvUrl);
-  }
-
-  return urls;
+  return baseSrv ? [baseSrv + surahStr + '.mp3'] : [];
 }
 
 function _initRefs() {
@@ -271,20 +163,7 @@ function _getAvailableSurahsSync() {
   if (typeof window !== 'undefined' && typeof window.getReciterAvailableSurahs === 'function') {
     return window.getReciterAvailableSurahs(_getReciterId());
   }
-  if (typeof SURAHS === 'undefined') return [];
-  const recId = _getReciterId();
-
-  if (recId === 'abdurrahman_mossad') {
-    const valid = [1, 29];
-    return SURAHS.filter(s => valid.includes(s.n));
-  } else if (recId === 'sherif_mostafa') {
-    const valid = [65, 66, 67, 71, 75, 76, 77, 89];
-    return SURAHS.filter(s => valid.includes(s.n));
-  } else if (recId === 'islam_sobhi') {
-    const invalid = [36, 45];
-    return SURAHS.filter(s => !invalid.includes(s.n));
-  }
-  return SURAHS;
+  return typeof SURAHS !== 'undefined' ? SURAHS : [];
 }
 
 function filterSurahs(q) {

@@ -303,6 +303,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const savedReciter = localStorage.getItem('nq_quran_reciter') || 'mishary_alafasy';
   const recSel = document.getElementById('quranReciterSel');
   if (recSel) {
+    if (Array.isArray(window.RECITERS) && window.RECITERS.length) {
+      recSel.innerHTML = '';
+      window.RECITERS.forEach((r) => recSel.add(new Option(r.en, r.id)));
+    }
     recSel.value = savedReciter;
     recSel.addEventListener('change', function () {
       localStorage.setItem('nq_quran_reciter', this.value);

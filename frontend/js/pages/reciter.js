@@ -36,13 +36,11 @@
   if (typeof window.getReciterAvailableSurahs === 'function') {
     surahCount = window.getReciterAvailableSurahs(r.id).length;
   } else if (r.id === 'abdurrahman_mossad') {
-    surahCount = 2;
+    surahCount = 22;
   } else if (r.id === 'sherif_mostafa') {
-    surahCount = 8;
-  } else if (r.id === 'islam_sobhi') {
-    surahCount = 112;
+    surahCount = 42;
   }
-  setElText('infoSurahs', String(surahCount));
+  setElText('infoSurahs', surahCount < 114 ? `${surahCount} / 114` : '114');
 
   const photoEl = document.getElementById('reciterPhoto');
   if (photoEl && r.photo) {

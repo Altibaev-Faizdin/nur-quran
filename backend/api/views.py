@@ -41,16 +41,16 @@ API_TIMEOUT = 6.0
 
 # Canonical reciter CDN servers aligned with frontend registry
 MP3QURAN_SERVERS = {
-    "mishary_alafasy": "https://server8.mp3quran.net/afs/",
-    "abdulbasit": "https://server7.mp3quran.net/basit/",
-    "ghamdi": "https://server7.mp3quran.net/s_gmd/",
-    "minshawi": "https://server10.mp3quran.net/minsh/",
-    "maher": "https://server12.mp3quran.net/maher/",
-    "islam_sobhi": "https://server14.mp3quran.net/islam/Rewayat-Hafs-A-n-Assem/",
-    "yasser_dosari": "https://server11.mp3quran.net/yasser/",
+    "mishary_alafasy": "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/",
+    "abdulbasit": "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/",
+    "ghamdi": "https://cdn.mp3quran.net/audio/saad-ghamdi/r1/",
+    "minshawi": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r2/",
+    "maher": "https://cdn.mp3quran.net/audio/maher-muaiqly/r1/",
+    "islam_sobhi": "https://cdn.mp3quran.net/audio/islam-sobhi/r1/",
+    "yasser_dosari": "https://cdn.mp3quran.net/audio/yasser-dosari/r1/",
     "sherif_mostafa": "https://download.quranplayermp3.com/quran/mix/Sherif-Mostafa/",
-    "abdurrahman_mossad": "https://download.quranplayermp3.com/quran/mix/Abdul-Rahman-Mosad/",
-    "raad_kurdi": "https://server6.mp3quran.net/kurdi/",
+    "abdurrahman_mossad": "https://media.way2quran.com/abdul-rahman-musaad/hafs-an-asim/",
+    "raad_kurdi": "https://cdn.mp3quran.net/audio/raad-kurdi/r1/",
 }
 
 
