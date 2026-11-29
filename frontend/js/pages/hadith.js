@@ -81,7 +81,15 @@ async function fetchHadithCollection(col) {
   const apiName = API_MAP[col];
   const grid = document.getElementById('hadithGrid');
   if (grid) {
-    grid.innerHTML = `<div class="hadith-loading"><div class="spinner"></div><span>Downloading complete ${window.safeHTML(col.replace('-', ' '))} collection...</span></div>`;
+    grid.innerHTML = '';
+    const loadWrap = document.createElement('div');
+    loadWrap.className = 'hadith-loading';
+    const spinner = document.createElement('div');
+    spinner.className = 'spinner';
+    const textSpan = document.createElement('span');
+    textSpan.textContent = `Downloading complete ${col.replace('-', ' ')} collection...`;
+    loadWrap.append(spinner, textSpan);
+    grid.appendChild(loadWrap);
   }
 
   try {

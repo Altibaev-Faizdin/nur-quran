@@ -15,7 +15,7 @@ class BookmarkAdmin(admin.ModelAdmin):
     readonly_fields = ("created_at", "updated_at")
 
     fieldsets = (
-        ("Reference", {"fields": ("surah_number", "ayah_number")}),
+        ("Reference", {"fields": ("user", "surah_number", "ayah_number")}),
         ("Content", {"fields": ("note",)}),
         ("Metadata", {"fields": ("created_at", "updated_at"), "classes": ("collapse",)}),
     )
@@ -23,12 +23,15 @@ class BookmarkAdmin(admin.ModelAdmin):
 
 @admin.register(PrayerNotification)
 class PrayerNotificationAdmin(admin.ModelAdmin):
-    list_display = ("prayer_name", "adhan_reciter", "is_enabled", "created_at")
+    list_display = ("user", "prayer_name", "adhan_reciter", "is_enabled", "created_at")
     list_filter = ("prayer_name", "is_enabled", "created_at")
-    search_fields = ("adhan_reciter",)
+    search_fields = ("adhan_reciter", "user__username")
     readonly_fields = ("created_at", "updated_at")
 
     fieldsets = (
-        ("Prayer Configuration", {"fields": ("prayer_name", "adhan_reciter", "is_enabled")}),
+        (
+            "Prayer Configuration",
+            {"fields": ("user", "prayer_name", "adhan_reciter", "is_enabled")},
+        ),
         ("Metadata", {"fields": ("created_at", "updated_at"), "classes": ("collapse",)}),
     )

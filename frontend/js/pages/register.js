@@ -28,6 +28,23 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
+    if (u.length < 3 || u.length > 30 || !/^[a-zA-Z0-9_.-]+$/.test(u)) {
+      if (errDiv) {
+        errDiv.textContent =
+          'Username must be 3–30 characters using letters, digits, dots, underscores, or hyphens.';
+        errDiv.classList.add('show');
+      }
+      return;
+    }
+
+    if (p.length < 8 || p.length > 128) {
+      if (errDiv) {
+        errDiv.textContent = 'Password must be between 8 and 128 characters long.';
+        errDiv.classList.add('show');
+      }
+      return;
+    }
+
     if (btn) {
       btn.disabled = true;
       btn.textContent = '⏳ Creating account...';

@@ -450,6 +450,21 @@
   margin: 24px auto 60px;
   padding: 0 20px;
 }
+.account-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.account-actions-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.mb-0 {
+  margin-bottom: 0 !important;
+}
 .account-card {
   background: var(--surface);
   border: 1px solid rgba(212, 160, 23, 0.22);

@@ -498,7 +498,9 @@ body.is-logged-in [data-auth="in"] {
   display: flex !important; /* mostly for flex buttons/links */
 }
 body.is-logged-in section[data-auth="in"],
-body.is-logged-in .account-panel[data-auth="in"] {
+body.is-logged-in .account-panel[data-auth="in"],
+body:not(.is-logged-in) section[data-auth="out"],
+body:not(.is-logged-in) .account-panel[data-auth="out"] {
   display: block !important;
 }
 body.is-logged-in .account-dropdown [data-auth="in"] {

@@ -119,14 +119,29 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # ─── DATABASE ────────────────────────────────────────────────────────────────
-if dj_database_url and os.getenv("DATABASE_URL"):
+_db_url = os.getenv("DATABASE_URL", "").strip()
+if _db_url:
+    if not dj_database_url:
+        raise ValueError("CRITICAL: DATABASE_URL is set but dj-database-url is not installed.")
     DATABASES = {
         "default": dj_database_url.config(
-            default=os.getenv("DATABASE_URL"),
+            default=_db_url,
             conn_max_age=600,
         )
     }
 else:
+    _allow_sqlite_prod = os.getenv("ALLOW_SQLITE_PROD", "").strip().lower() in ("true", "1", "yes")
+    _non_runtime_cmd = len(sys.argv) > 1 and sys.argv[1] in (
+        "test",
+        "check",
+        "makemigrations",
+        "collectstatic",
+    )
+    if not DEBUG and not _non_runtime_cmd and not _allow_sqlite_prod:
+        raise ValueError(
+            "CRITICAL: DATABASE_URL must be configured in production (DEBUG=False). "
+            "Set DATABASE_URL or ALLOW_SQLITE_PROD=1 for explicit local testing."
+        )
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
@@ -203,7 +218,7 @@ REST_FRAMEWORK = {
         "auth": os.getenv("THROTTLE_AUTH", "10/minute"),
         "register": os.getenv("THROTTLE_REGISTER", "5/minute"),
     },
-    "NUM_PROXIES": int(os.getenv("NUM_PROXIES", "1")),
+    "NUM_PROXIES": int(os.getenv("NUM_PROXIES", "2" if not DEBUG else "1")),
 }
 
 # ─── COOKIE & SESSION SECURITY ────────────────────────────────────────────────
@@ -217,6 +232,9 @@ _raw_samesite = (
     (os.getenv("COOKIE_SAMESITE") or os.getenv("COOKIE_SAME_SITE") or "Lax").strip().capitalize()
 )
 COOKIE_SAMESITE = _raw_samesite if _raw_samesite in ("Lax", "Strict", "None") else "Lax"
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = COOKIE_SAMESITE
+CSRF_COOKIE_SAMESITE = COOKIE_SAMESITE
 
 # ─── JWT SETTINGS (SEC-07) ───────────────────────────────────────────────────
 SIMPLE_JWT = {
@@ -287,6 +305,7 @@ if not DEBUG:
         SECURE_HSTS_PRELOAD = True
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
     X_FRAME_OPTIONS = "DENY"
 
 # ─── LOGGING CONFIGURATION ───────────────────────────────────────────────────

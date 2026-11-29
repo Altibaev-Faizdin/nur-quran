@@ -1426,17 +1426,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 }
 
 if (typeof window !== 'undefined') {
-  window.doLogout = function () {
-    fetch(`${API_BASE}/auth/logout/`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-    }).catch(function (err) {
+  window.doLogout = async function () {
+    try {
+      await fetch(`${API_BASE}/auth/logout/`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      });
+    } catch (err) {
       console.warn('Backend logout failed or was offline:', err);
-    });
-    NoorAuth.clearSession();
-    var isInPages = window.location.pathname.includes('/pages/');
-    window.location.href = isInPages ? 'login.html' : 'pages/login.html';
+    } finally {
+      NoorAuth.clearSession();
+      var isInPages = window.location.pathname.includes('/pages/');
+      window.location.href = isInPages ? 'login.html' : 'pages/login.html';
+    }
   };
 
   // ── LANGUAGE MENU (CSP-safe class styling) ──
@@ -2299,7 +2302,8 @@ function addBM(s, a) {
 
 // ── UNIFIED TOAST SYSTEM (Success, Warning, Error, Info) ──
 function showToast(msg, type, duration) {
-  type = type || 'info';
+  var allowedTypes = ['info', 'success', 'warning', 'error'];
+  type = allowedTypes.indexOf(type) !== -1 ? type : 'info';
   duration = duration !== undefined ? duration : 3500;
 
   var container = document.getElementById('noor-toast-container');
@@ -2319,18 +2323,29 @@ function showToast(msg, type, duration) {
 
   var toast = document.createElement('div');
   toast.className = 'noor-toast toast-' + type;
-  toast.innerHTML = '<span class="noor-toast-icon">' + (icons[type] || '✨') + '</span>' +
-                    '<span class="noor-toast-msg">' + safeHTML(msg) + '</span>' +
-                    '<button class="noor-toast-close" aria-label="Dismiss">&times;</button>';
 
-  var closeBtn = toast.querySelector('.noor-toast-close');
+  var iconSpan = document.createElement('span');
+  iconSpan.className = 'noor-toast-icon';
+  iconSpan.textContent = icons[type] || '✨';
+
+  var msgSpan = document.createElement('span');
+  msgSpan.className = 'noor-toast-msg';
+  msgSpan.textContent = msg === undefined || msg === null ? '' : String(msg);
+
+  var closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'noor-toast-close';
+  closeBtn.setAttribute('aria-label', 'Dismiss');
+  closeBtn.textContent = '×';
+
   var dismiss = function() {
     toast.classList.remove('show');
     setTimeout(function() { toast.remove(); }, 300);
   };
-  if (closeBtn) closeBtn.onclick = function(e) { e.stopPropagation(); dismiss(); };
-  toast.onclick = dismiss;
+  closeBtn.addEventListener('click', function(e) { e.stopPropagation(); dismiss(); });
+  toast.addEventListener('click', dismiss);
 
+  toast.append(iconSpan, msgSpan, closeBtn);
   container.appendChild(toast);
   requestAnimationFrame(function() {
     toast.classList.add('show');

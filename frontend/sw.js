@@ -8,7 +8,7 @@
  * - Auth Requests: Completely bypassed from caching
  */
 
-const CACHE_NAME = 'noor-quran-v3.1';
+const CACHE_NAME = 'noor-quran-v3.2';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -87,8 +87,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Never cache Auth endpoints
-  if (url.pathname.includes('/api/auth/') || url.pathname.includes('/token/')) {
+  // 2. Never cache Auth, Bookmarks, Notifications, Prayer coords, or private/dynamic API endpoints
+  if (
+    url.pathname.includes('/token/') ||
+    (url.pathname.startsWith('/api/') &&
+      !url.pathname.includes('/api/surahs') &&
+      !url.pathname.includes('/api/names'))
+  ) {
     return;
   }
 
