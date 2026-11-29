@@ -18,12 +18,4 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('seekSlider')?.addEventListener('input', () => {
     if (typeof window.seekAudio === 'function') window.seekAudio();
   });
-
-  const aud = document.getElementById('aud');
-  aud?.addEventListener('timeupdate', () => {
-    if (typeof window.updP === 'function') window.updP();
-  });
-  aud?.addEventListener('ended', () => {
-    if (typeof window.onEnd === 'function') window.onEnd();
-  });
 });

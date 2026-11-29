@@ -369,9 +369,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.ac.playing').forEach((el) => el.classList.remove('playing'));
   });
 
-  const aud = document.getElementById('aud');
-  aud?.addEventListener('ended', () => window.NoorAudioManager.next());
-
   const params = new URLSearchParams(window.location.search);
   const surahParam = params.get('surah');
   if (surahParam) {

@@ -2672,6 +2672,17 @@
 .abar-seek-pad {
   padding: 0 20px 14px;
 }
+.abar .pb {
+  cursor: pointer;
+}
+.is-loading {
+  opacity: 0.78;
+}
+.reopen-player-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 24px;
+}
 .ayah-basmala {
   text-align: center;
   font-family: var(--font-ar, 'Amiri Quran', 'Scheherazade New', serif);
