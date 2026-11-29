@@ -2657,6 +2657,15 @@
 .abar-seek-pad {
   padding: 0 20px 14px;
 }
+.ayah-basmala {
+  text-align: center;
+  font-family: var(--font-ar, 'Amiri Quran', 'Scheherazade New', serif);
+  font-size: 1.55rem;
+  color: var(--goldL);
+  padding: 16px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 6px;
+}
 @keyframes spin {
   to {
     transform: rotate(360deg);

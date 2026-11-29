@@ -130,7 +130,14 @@ MAX_BOOKMARK_NOTE_LENGTH = 1000
 RECITER_ALIASES = {
     "mishary": "mishary_alafasy",
     "alafasy": "mishary_alafasy",
+    "abdul_basit": "abdulbasit",
+    "saad_al_ghamdi": "ghamdi",
+    "al_ghamdi": "ghamdi",
     "yasser": "yasser_dosari",
+    "islam": "islam_sobhi",
+    "sherif": "sherif_mostafa",
+    "mossad": "abdurrahman_mossad",
+    "kurdi": "raad_kurdi",
 }
 
 
@@ -155,12 +162,21 @@ class BookmarkSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Surah number must be between 1 and 114.")
         return value
 
+    def validate_ayah_number(self, value):
+        if value < 1:
+            raise serializers.ValidationError("Ayah number must be at least 1.")
+        return value
+
     def validate(self, attrs):
-        surah_number = attrs.get("surah_number") or (
-            self.instance.surah_number if self.instance else None
+        surah_number = (
+            attrs["surah_number"]
+            if "surah_number" in attrs
+            else (self.instance.surah_number if self.instance else None)
         )
-        ayah_number = attrs.get("ayah_number") or (
-            self.instance.ayah_number if self.instance else None
+        ayah_number = (
+            attrs["ayah_number"]
+            if "ayah_number" in attrs
+            else (self.instance.ayah_number if self.instance else None)
         )
 
         if surah_number is not None:

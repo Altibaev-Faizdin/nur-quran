@@ -420,8 +420,8 @@ async function loadSurahAyahs(n, autoPlay = true) {
 
   PlayerState.ayahData = arabAyahs.map((a, i) => ({
     num: a.numberInSurah,
-    arab: a.text,
-    trans: transAyahs[i] ? transAyahs[i].text : '',
+    arab: window.stripLeadingBasmala ? window.stripLeadingBasmala(a.text || '', n, a.numberInSurah) : (a.text || ''),
+    trans: window.cleanQuranText ? window.cleanQuranText(transAyahs[i] ? transAyahs[i].text : '') : (transAyahs[i] ? transAyahs[i].text : ''),
     isPerAyah: false
   }));
 
@@ -435,6 +435,14 @@ async function loadSurahAyahs(n, autoPlay = true) {
 function _renderAyahList() {
   if (!_ayahList) return;
   _ayahList.innerHTML = '';
+  if (PlayerState.surahNum !== 1 && PlayerState.surahNum !== 9) {
+    const basmala = document.createElement('div');
+    basmala.className = 'ayah-basmala';
+    basmala.dir = 'rtl';
+    basmala.lang = 'ar';
+    basmala.textContent = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
+    _ayahList.appendChild(basmala);
+  }
   PlayerState.ayahData.forEach(a => {
     const el = document.createElement('div');
     el.className = 'ayah-item';

@@ -100,17 +100,22 @@ async function fetchSurahData(surahNum, lang) {
   lang = lang || 'en';
   const editionMap = { en: 'en.asad', ru: 'ru.kuliev', uz: 'uz.sodik' };
   const edition = editionMap[lang] || 'en.asad';
+  let staleCached = null;
 
   // 1. Check native IndexedDB cache first
   if (window.NoorDB && typeof window.NoorDB.getSurah === 'function') {
     try {
       const cached = await window.NoorDB.getSurah(surahNum, lang);
       if (cached && (cached.code === 200 || cached.data)) {
+        const hasTranslit = Array.isArray(cached.data) && cached.data.length >= 3 && cached.data[2] && Array.isArray(cached.data[2].ayahs);
         if (!navigator.onLine) {
           return cached;
         }
-        _backgroundSyncSurah(surahNum, lang, edition);
-        return cached;
+        if (hasTranslit) {
+          _backgroundSyncSurah(surahNum, lang, edition);
+          return cached;
+        }
+        staleCached = cached;
       }
     } catch (e) {
       console.warn('IndexedDB cache lookup failed for surah ' + surahNum, e);
@@ -140,7 +145,7 @@ async function fetchSurahData(surahNum, lang) {
 
   // 3. Fallback to public API alquran.cloud
   try {
-    const pubUrl = `https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,${edition}`;
+    const pubUrl = `https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,${edition},en.transliteration`;
     const res = await fetch(pubUrl);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const d = await res.json();
@@ -149,6 +154,7 @@ async function fetchSurahData(surahNum, lang) {
     }
     return d;
   } catch (e) {
+    if (staleCached) return staleCached;
     if (window.NoorDB && window.NoorDB.getSurah) {
       try {
         const lastResort = await window.NoorDB.getSurah(surahNum, lang);
@@ -165,7 +171,8 @@ async function fetchSurahData(surahNum, lang) {
       code: 200,
       data: [
         { edition: { identifier: 'quran-uthmani' }, ayahs: d.data.ayahs },
-        { edition: { identifier: edition }, ayahs: d.data.ayahs.map(a => ({ numberInSurah: a.numberInSurah, text: '' })) }
+        { edition: { identifier: edition }, ayahs: d.data.ayahs.map(a => ({ numberInSurah: a.numberInSurah, text: '' })) },
+        { edition: { identifier: 'en.transliteration' }, ayahs: d.data.ayahs.map(a => ({ numberInSurah: a.numberInSurah, text: '' })) }
       ]
     };
   }
@@ -357,6 +364,50 @@ var SURAHS = [
 ];
 if (typeof window !== 'undefined') {
   window.SURAHS = SURAHS;
+}
+
+function cleanQuranText(text) {
+  return String(text || '')
+    .replace(/[\uFEFF\u200B\u200E\u200F]/g, '')
+    .trim();
+}
+
+var _LEADING_BASMALA_RE = (function () {
+  var t = '[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]*';
+  var pattern =
+    '^' +
+    '\\u0628' + t + '\\u0633' + t + '\\u0645' + t + '\\s+' +
+    '[\\u0671\\u0627]' + t + '\\u0644' + t + '\\u0644' + t + '\\u0647' + t + '\\s+' +
+    '[\\u0671\\u0627]' + t + '\\u0644' + t + '\\u0631' + t + '\\u062D' + t + '\\u0645' + t + '\\u0646' + t + '\\s+' +
+    '[\\u0671\\u0627]' + t + '\\u0644' + t + '\\u0631' + t + '\\u062D' + t + '\\u064A' + t + '\\u0645' + t + '\\s*';
+  return new RegExp(pattern, 'u');
+})();
+
+function stripLeadingBasmala(text, surahNum, ayahNum) {
+  var cleaned = cleanQuranText(text);
+  if (surahNum === 1 || surahNum === 9 || ayahNum !== 1) return cleaned;
+  return cleaned.replace(_LEADING_BASMALA_RE, '').trim();
+}
+
+function getSurahAyahCount(surahNum) {
+  var n = parseInt(surahNum, 10);
+  if (!n || n < 1 || n > 114) return 0;
+  var s = SURAHS[n - 1];
+  return s ? s.v : 0;
+}
+
+function isValidAyahRef(surahNum, ayahNum) {
+  var s = parseInt(surahNum, 10);
+  var a = parseInt(ayahNum, 10);
+  var maxAyahs = getSurahAyahCount(s);
+  return Number.isInteger(s) && Number.isInteger(a) && maxAyahs > 0 && a >= 1 && a <= maxAyahs;
+}
+
+if (typeof window !== 'undefined') {
+  window.cleanQuranText = cleanQuranText;
+  window.stripLeadingBasmala = stripLeadingBasmala;
+  window.getSurahAyahCount = getSurahAyahCount;
+  window.isValidAyahRef = isValidAyahRef;
 }
 
 const RECITER_SURAH_AVAILABILITY = {
@@ -557,6 +608,128 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
 function set(id, v) { const e = document.getElementById(id); if (e) e.textContent = v; }
 
 // ── ASTRONOMICAL OFFLINE PRAYER TIMES CALCULATION ──
+function getTimeZoneOffsetHours(timeZone, date) {
+  if (!timeZone || typeof Intl === 'undefined' || typeof Intl.DateTimeFormat !== 'function') return null;
+  try {
+    var fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZone,
+      timeZoneName: 'longOffset'
+    });
+    var parts = fmt.formatToParts(date || new Date());
+    var tzPart = '';
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i].type === 'timeZoneName') {
+        tzPart = parts[i].value;
+        break;
+      }
+    }
+    if (tzPart === 'GMT' || tzPart === 'UTC') return 0;
+    var m = tzPart.match(/(?:GMT|UTC)([+-])(\d{1,2})(?::?(\d{2}))?/);
+    if (m) {
+      var sign = m[1] === '-' ? -1 : 1;
+      var hrs = parseInt(m[2], 10);
+      var mins = parseInt(m[3] || '0', 10);
+      return sign * (hrs + mins / 60);
+    }
+  } catch (e) { /* unsupported IANA timezone */ }
+  return null;
+}
+
+function inferTimeZoneFromCoords(lat, lng) {
+  // Central Asia (Kazakhstan unified to UTC+5 since March 2024; Kyrgyzstan stays UTC+6)
+  if (lat >= 39.1 && lat <= 43.05 && lng >= 70.8 && lng <= 80.4) return 'Asia/Bishkek';
+  if (lat >= 35.5 && lat <= 43.1 && lng >= 52.5 && lng <= 71.5) return 'Asia/Tashkent';
+  if (lat >= 43.05 && lat <= 54.5 && lng >= 46.5 && lng <= 87.3 && !(lat >= 53.5 && lng >= 72.5)) {
+    return 'Asia/Almaty';
+  }
+  // Middle East & North Africa
+  if (lat >= 12.5 && lat <= 32.2 && lng >= 34.5 && lng <= 51.5) return 'Asia/Riyadh';
+  if (lat >= 16.5 && lat <= 26.5 && lng > 51.5 && lng <= 60.0) return 'Asia/Dubai';
+  if (lat >= 25.0 && lat <= 38.8 && lng >= 44.5 && lng <= 61.5) return 'Asia/Tehran';
+  if (lat >= 22.0 && lat <= 31.7 && lng >= 24.7 && lng < 34.5) return 'Africa/Cairo';
+  if (lat >= 27.6 && lat <= 36.0 && lng >= -13.2 && lng <= -1.0) return 'Africa/Casablanca';
+  // Turkey & Europe (DST-aware via Intl)
+  if (lat >= 35.8 && lat <= 42.2 && lng >= 25.6 && lng <= 44.9) return 'Europe/Istanbul';
+  if (lat >= 49.5 && lat <= 61.0 && lng >= -10.8 && lng <= 2.0) return 'Europe/London';
+  if (lat >= 74.0 && lat <= 81.5 && lng >= 10.0 && lng <= 34.0) return 'Arctic/Longyearbyen';
+  if (lat >= 55.0 && lat <= 71.5 && lng >= 4.5 && lng <= 24.5) return 'Europe/Oslo';
+  if (lat >= 59.5 && lat <= 70.5 && lng > 24.5 && lng <= 31.5) return 'Europe/Helsinki';
+  if (lat >= 36.0 && lat <= 55.5 && lng >= -9.5 && lng <= 15.0) return 'Europe/Paris';
+  if (lat >= 34.5 && lat < 44.0 && lng > 15.0 && lng < 25.6) return 'Europe/Athens';
+  if (lat >= 44.0 && lat <= 55.5 && lng > 15.0 && lng <= 24.5) return 'Europe/Warsaw';
+  // Russia
+  if (lat >= 54.3 && lat <= 55.3 && lng >= 19.6 && lng <= 22.9) return 'Europe/Kaliningrad';
+  if (lat >= 43.0 && lat <= 71.0 && lng >= 28.0 && lng <= 48.5) return 'Europe/Moscow';
+  if (lat >= 51.0 && lat <= 69.0 && lng > 48.5 && lng <= 54.5) return 'Europe/Samara';
+  if (lat >= 54.0 && lat <= 71.0 && lng > 54.5 && lng <= 68.0) return 'Asia/Yekaterinburg';
+  if (lat >= 54.5 && lat <= 72.0 && lng > 68.0 && lng <= 89.0) return 'Asia/Novosibirsk';
+  // South, East & Southeast Asia
+  if (lat >= 23.5 && lat <= 37.1 && lng >= 60.8 && lng <= 75.5) return 'Asia/Karachi';
+  if (lat >= 20.7 && lat <= 26.7 && lng >= 88.0 && lng <= 92.7) return 'Asia/Dhaka';
+  if (lat >= 6.5 && lat <= 35.5 && lng >= 68.1 && lng <= 97.4) return 'Asia/Kolkata';
+  if (lat >= 1.1 && lat <= 7.4 && lng >= 99.6 && lng <= 119.3) return 'Asia/Kuala_Lumpur';
+  if (lat >= -9.5 && lat <= 5.5 && lng >= 95.0 && lng <= 115.0) return 'Asia/Jakarta';
+  if (lat >= 18.0 && lat <= 53.5 && lng >= 73.5 && lng <= 135.0) return 'Asia/Shanghai';
+  if (lat >= 24.0 && lat <= 45.6 && lng >= 122.9 && lng <= 146.0) return 'Asia/Tokyo';
+  // North America
+  if (lat >= 15.0 && lat <= 72.0 && lng >= -67.0 && lng <= -52.0) return 'America/Halifax';
+  if (lat >= 24.0 && lat <= 72.0 && lng >= -85.0 && lng < -67.0) return 'America/New_York';
+  if (lat >= 24.0 && lat <= 72.0 && lng >= -102.0 && lng < -85.0) return 'America/Chicago';
+  if (lat >= 24.0 && lat <= 72.0 && lng >= -115.0 && lng < -102.0) return 'America/Denver';
+  if (lat >= 24.0 && lat <= 72.0 && lng >= -125.0 && lng < -115.0) return 'America/Los_Angeles';
+  return null;
+}
+
+function resolveCoordsTimeZoneOffset(latitude, longitude, date, explicitTimeZone) {
+  if (explicitTimeZone) {
+    var explicitOff = getTimeZoneOffsetHours(explicitTimeZone, date);
+    if (explicitOff !== null && !isNaN(explicitOff)) return explicitOff;
+  }
+  if (typeof localStorage !== 'undefined') {
+    try {
+      var raw = localStorage.getItem('last_coords');
+      if (raw) {
+        var saved = JSON.parse(raw);
+        if (saved && saved.tz && Math.abs(saved.lat - latitude) < 0.15 && Math.abs(saved.lng - longitude) < 0.15) {
+          var savedOff = getTimeZoneOffsetHours(saved.tz, date);
+          if (savedOff !== null && !isNaN(savedOff)) return savedOff;
+        }
+      }
+    } catch (e) { /* ignore storage errors */ }
+  }
+  var guessedTz = inferTimeZoneFromCoords(latitude, longitude);
+  if (guessedTz) {
+    var guessedOff = getTimeZoneOffsetHours(guessedTz, date);
+    if (guessedOff !== null && !isNaN(guessedOff)) return guessedOff;
+  }
+  return Math.max(-12, Math.min(14, Math.round(longitude / 15)));
+}
+
+function _formatAladhanDate(d) {
+  d = d || new Date();
+  var dd = String(d.getDate()).padStart(2, '0');
+  var mm = String(d.getMonth() + 1).padStart(2, '0');
+  var yyyy = d.getFullYear();
+  return dd + '-' + mm + '-' + yyyy;
+}
+
+function _saveLastCoords(lat, lng, tz) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    var prevTz = null;
+    var raw = localStorage.getItem('last_coords');
+    if (raw) {
+      var prev = JSON.parse(raw);
+      if (prev && prev.tz && Math.abs(prev.lat - lat) < 0.15 && Math.abs(prev.lng - lng) < 0.15) {
+        prevTz = prev.tz;
+      }
+    }
+    localStorage.setItem('last_coords', JSON.stringify({ lat: lat, lng: lng, tz: tz || prevTz || null }));
+  } catch (e) {
+    console.warn('Error saving last_coords:', e);
+  }
+}
+
 function calculateOfflinePrayerTimes(latitude, longitude, date, options) {
   date = date || new Date();
   options = options || {};
@@ -571,7 +744,7 @@ function calculateOfflinePrayerTimes(latitude, longitude, date, options) {
     3: { fajr: 18, isha: 17 },           // MWL (default)
     4: { fajr: 18.5, ishaInterval: 90 }, // Makkah Umm al-Qura
     5: { fajr: 19.5, isha: 17.5 },       // Egyptian Authority
-    13: { fajr: 18, isha: 17 },          // Diyanet
+    13: { fajr: 18, isha: 17, tune: { sunrise: -7, dhuhr: 5, asr: 4, maghrib: 7 } }, // Diyanet
     14: { fajr: 16, isha: 15 }           // SAMRF Russia
   };
 
@@ -585,7 +758,9 @@ function calculateOfflinePrayerTimes(latitude, longitude, date, options) {
   var year = date.getFullYear();
   var month = date.getMonth() + 1;
   var day = date.getDate();
-  var timezone = typeof options.timezone === 'number' ? options.timezone : -date.getTimezoneOffset() / 60;
+  var timezone = typeof options.timezone === 'number'
+    ? options.timezone
+    : resolveCoordsTimeZoneOffset(latitude, longitude, date, options.timeZone);
   // Julian Day at local noon (~12h - timezone/24) improves accuracy across longitude/timezone boundaries
   var D = (367 * year) - Math.floor((7 * (year + Math.floor((month + 9) / 12))) / 4)
     + Math.floor((275 * month) / 9) + day - 730531.5 + (0.5 - timezone / 24);
@@ -601,32 +776,41 @@ function calculateOfflinePrayerTimes(latitude, longitude, date, options) {
   if (equationOfTime < -12) equationOfTime += 24;
 
   var noon = fixHour(12 + timezone - (longitude / 15) - equationOfTime);
+  var safeLat = Math.max(-89.9, Math.min(89.9, latitude));
 
-  var sunAngleTime = function(angle, direction) {
-    var val = (-Math.sin(rad(angle)) - Math.sin(rad(latitude)) * Math.sin(rad(delta))) /
-              (Math.cos(rad(latitude)) * Math.cos(rad(delta)));
-    if (val > 1 || val < -1) return null;
+  var sunAngleRes = function(angle, direction, useLat) {
+    var effLat = Math.max(-89.9, Math.min(89.9, useLat !== undefined ? useLat : safeLat));
+    var val = (-Math.sin(rad(angle)) - Math.sin(rad(effLat)) * Math.sin(rad(delta))) /
+              (Math.cos(rad(effLat)) * Math.cos(rad(delta)));
+    if (val > 1) return { time: null, extreme: 1 };   // Polar night (below threshold)
+    if (val < -1) return { time: null, extreme: -1 }; // Polar day (above threshold)
     var hourAngle = deg(Math.acos(val)) / 15;
-    return fixHour(noon + (direction * hourAngle));
+    return { time: fixHour(noon + (direction * hourAngle)), extreme: 0 };
   };
 
   var asrTime = function() {
-    var diff = Math.abs(latitude - delta);
+    var diff = Math.abs(safeLat - delta);
     var shadowFactor = asrHanafi ? 2 : 1;
-    var angle = deg(Math.atan(shadowFactor + Math.tan(rad(diff))));
-    var val = (Math.sin(rad(90 - angle)) - Math.sin(rad(latitude)) * Math.sin(rad(delta))) /
-              (Math.cos(rad(latitude)) * Math.cos(rad(delta)));
-    if (val > 1 || val < -1) return fixHour(noon + (asrHanafi ? 3.8 : 3.2));
+    var x = shadowFactor + Math.tan(rad(diff));
+    var alt = x === 0 ? 90 : deg(Math.atan(1 / x));
+    var val = (Math.sin(rad(alt)) - Math.sin(rad(safeLat)) * Math.sin(rad(delta))) /
+              (Math.cos(rad(safeLat)) * Math.cos(rad(delta)));
+    if (val > 1 || val < -1) return fixHour(noon + (asrHanafi ? 0.65 : 0.4));
     var hourAngle = deg(Math.acos(val)) / 15;
     return fixHour(noon + hourAngle);
   };
 
-  var sunriseFloat = sunAngleTime(0.833, -1);
-  var maghribFloat = sunAngleTime(0.833, 1);
-  var fajrFloat = sunAngleTime(method.fajr, -1);
+  var sunriseRes = sunAngleRes(0.833, -1);
+  var maghribRes = sunAngleRes(0.833, 1);
+  var fajrRes = sunAngleRes(method.fajr, -1);
+  var ishaRes = method.ishaInterval ? { time: null, extreme: 0 } : sunAngleRes(method.isha, 1);
+
+  var sunriseFloat = sunriseRes.time;
+  var maghribFloat = maghribRes.time;
+  var fajrFloat = fajrRes.time;
   var ishaFloat = method.ishaInterval
     ? (maghribFloat !== null ? fixHour(maghribFloat + method.ishaInterval / 60) : null)
-    : sunAngleTime(method.isha, 1);
+    : ishaRes.time;
 
   if (sunriseFloat !== null && maghribFloat !== null && highLatMethod !== 'None') {
     var nightPortion = fixHour(24 - maghribFloat + sunriseFloat);
@@ -646,10 +830,44 @@ function calculateOfflinePrayerTimes(latitude, longitude, date, options) {
           : (method.isha / 60) * nightPortion;
       ishaFloat = fixHour(maghribFloat + ishaDiff);
     }
+  } else if (sunriseRes.extreme === -1 || maghribRes.extreme === -1) {
+    // Polar day (Midnight sun): virtual sunrise & sunset meet at solar midnight
+    sunriseFloat = fixHour(noon - 12);
+    maghribFloat = fixHour(noon + 12);
+    if (fajrFloat === null) fajrFloat = sunriseFloat;
+    if (ishaFloat === null) {
+      ishaFloat = method.ishaInterval ? fixHour(maghribFloat + method.ishaInterval / 60) : maghribFloat;
+    }
+  } else if (sunriseFloat === null || maghribFloat === null) {
+    // Polar night: virtual sunrise & sunset meet at solar noon; preserve twilight Fajr/Isha when present
+    sunriseFloat = noon;
+    maghribFloat = noon;
+    var refLat = safeLat >= 0 ? 48.5 : -48.5;
+    if (fajrFloat === null) {
+      fajrFloat = sunAngleRes(method.fajr, -1, refLat).time;
+      if (fajrFloat === null) fajrFloat = fixHour(noon - 3);
+    }
+    if (ishaFloat === null) {
+      ishaFloat = method.ishaInterval
+        ? fixHour(maghribFloat + method.ishaInterval / 60)
+        : sunAngleRes(method.isha, 1, refLat).time;
+      if (ishaFloat === null) ishaFloat = fixHour(noon + 3);
+    }
+  }
+
+  var dhuhrFloat = noon;
+  var asrFloat = asrTime();
+  if (method.tune) {
+    if (method.tune.fajr) fajrFloat = fixHour(fajrFloat + method.tune.fajr / 60);
+    if (method.tune.sunrise) sunriseFloat = fixHour(sunriseFloat + method.tune.sunrise / 60);
+    if (method.tune.dhuhr) dhuhrFloat = fixHour(dhuhrFloat + method.tune.dhuhr / 60);
+    if (method.tune.asr) asrFloat = fixHour(asrFloat + method.tune.asr / 60);
+    if (method.tune.maghrib) maghribFloat = fixHour(maghribFloat + method.tune.maghrib / 60);
+    if (method.tune.isha) ishaFloat = fixHour(ishaFloat + method.tune.isha / 60);
   }
 
   var toHHMM = function(floatHour) {
-    if (floatHour === null || isNaN(floatHour)) return '--:--';
+    if (floatHour === null || isNaN(floatHour)) return '00:00';
     floatHour = fixHour(floatHour + 0.5 / 60);
     var h = Math.floor(floatHour);
     var m = Math.floor((floatHour - h) * 60);
@@ -659,8 +877,8 @@ function calculateOfflinePrayerTimes(latitude, longitude, date, options) {
   return {
     Fajr: toHHMM(fajrFloat),
     Sunrise: toHHMM(sunriseFloat),
-    Dhuhr: toHHMM(noon),
-    Asr: toHHMM(asrTime()),
+    Dhuhr: toHHMM(dhuhrFloat),
+    Asr: toHHMM(asrFloat),
     Maghrib: toHHMM(maghribFloat),
     Isha: toHHMM(ishaFloat)
   };
@@ -719,7 +937,9 @@ if (typeof window !== 'undefined') window.getPrayerSettings = getPrayerSettings;
 // ── PRAYER TIMES ──
 function loadPrayer(userInitiated) {
   var settings = getPrayerSettings();
-  var cacheKey = 'prayer_cache_' + settings.method + '_' + settings.school;
+  var now = new Date();
+  var dateStr = _formatAladhanDate(now);
+  var cacheKey = 'prayer_cache_' + dateStr + '_' + settings.method + '_' + settings.school;
   var PRAYER_CACHE_TTL = 30 * 60 * 1000;
   var cached = null;
   try {
@@ -749,7 +969,11 @@ function loadPrayer(userInitiated) {
     }
     var la = lastCoords ? lastCoords.lat : 21.3891;
     var lo = lastCoords ? lastCoords.lng : 39.8579;
-    var t = calculateOfflinePrayerTimes(la, lo, new Date(), { method: settings.method, hanafi: settings.hanafi });
+    var t = calculateOfflinePrayerTimes(la, lo, new Date(), {
+      method: settings.method,
+      hanafi: settings.hanafi,
+      timeZone: lastCoords && lastCoords.tz ? lastCoords.tz : undefined
+    });
     set('ft', t.Fajr); set('srt', t.Sunrise); set('dt', t.Dhuhr);
     set('at', t.Asr); set('mt', t.Maghrib); set('it', t.Isha);
     hlPrayer(t); schedulePrayer(t);
@@ -757,13 +981,12 @@ function loadPrayer(userInitiated) {
     if (b) b.textContent = "📍 Offline Calc";
   };
   var fetchPrayer = function (la, lo) {
-    try { localStorage.setItem('last_coords', JSON.stringify({lat: la, lng: lo})); } catch(e) {
-      console.warn('Error saving last_coords:', e);
-    }
-    fetch(`${API_BASE}/prayer-times/?lat=${la}&lng=${lo}&method=${settings.method}&school=${settings.school}`)
+    _saveLastCoords(la, lo);
+    fetch(`${API_BASE}/prayer-times/?lat=${la}&lng=${lo}&method=${settings.method}&school=${settings.school}&date=${dateStr}`)
       .then(r => r.json()).then(d => {
         if (!d || !d.data || !d.data.timings) throw new Error('Invalid prayer data response');
         const t = d.data.timings;
+        _saveLastCoords(la, lo, d.data.meta && d.data.meta.timezone);
         try { localStorage.setItem(cacheKey, JSON.stringify({ts: Date.now(), data: t})); } catch(e) {
           console.warn('Error saving prayer cache:', e);
         }
@@ -804,23 +1027,61 @@ function loadPrayer(userInitiated) {
 }
 if (typeof window !== 'undefined') window.loadPrayer = loadPrayer;
 
+function _parseHHMMMinutes(s) {
+  if (!s || typeof s !== 'string') return NaN;
+  var m = s.match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return NaN;
+  var h = parseInt(m[1], 10), min = parseInt(m[2], 10);
+  return isNaN(h) || isNaN(min) ? NaN : h * 60 + min;
+}
+
 function hlPrayer(t) {
+  if (!t) return;
   const cur = new Date().getHours() * 60 + new Date().getMinutes();
-  const tm = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
-  const ps = [{ id: 'fi', m: tm(t.Fajr) }, { id: 'si', m: tm(t.Sunrise) }, { id: 'di', m: tm(t.Dhuhr) }, { id: 'ai', m: tm(t.Asr) }, { id: 'mi', m: tm(t.Maghrib) }, { id: 'ii', m: tm(t.Isha) }];
+  const ps = [
+    { id: 'fi', m: _parseHHMMMinutes(t.Fajr) },
+    { id: 'si', m: _parseHHMMMinutes(t.Sunrise) },
+    { id: 'di', m: _parseHHMMMinutes(t.Dhuhr) },
+    { id: 'ai', m: _parseHHMMMinutes(t.Asr) },
+    { id: 'mi', m: _parseHHMMMinutes(t.Maghrib) },
+    { id: 'ii', m: _parseHHMMMinutes(t.Isha) }
+  ];
   ps.forEach(p => { const e = document.getElementById(p.id); if (e) e.classList.remove('on'); });
-  for (let i = ps.length - 1; i >= 0; i--) { if (cur >= ps[i].m) { const e = document.getElementById(ps[i].id); if (e) { e.classList.add('on'); break; } } }
+  for (let i = ps.length - 1; i >= 0; i--) {
+    if (!isNaN(ps[i].m) && cur >= ps[i].m) {
+      const e = document.getElementById(ps[i].id);
+      if (e) { e.classList.add('on'); break; }
+    }
+  }
 }
 
 function schedulePrayer(t) {
   _prayerTimers.forEach(function(id) { clearTimeout(id); });
   _prayerTimers = [];
+  if (!t) return;
   ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].forEach(function(nm) {
-    const [h, m] = t[nm].split(':').map(Number);
+    const mins = _parseHHMMMinutes(t[nm]);
+    if (isNaN(mins)) return;
+    const h = Math.floor(mins / 60), m = mins % 60;
     const now = new Date(), tgt = new Date(); tgt.setHours(h, m, 0, 0);
     const diff = tgt - now;
     if (diff > 0 && diff < 86400000) _prayerTimers.push(setTimeout(function() { showAdhan(nm, t[nm]); }, diff));
   });
+}
+
+function populateAdhanReciterSelect() {
+  var sel = document.getElementById('adhanReciterSel');
+  if (!sel || typeof document === 'undefined') return;
+  sel.innerHTML = '';
+  RECITERS.forEach(function(r) {
+    var opt = document.createElement('option');
+    opt.value = r.id;
+    opt.textContent = r.en;
+    sel.appendChild(opt);
+  });
+  var savedReciter = NoorStorage.get('adhan_reciter', 'mishary_alafasy') || 'mishary_alafasy';
+  if (savedReciter === 'mishary') savedReciter = 'mishary_alafasy';
+  sel.value = savedReciter;
 }
 
 function showAdhan(nm, time) {
@@ -1091,10 +1352,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       });
     });
 
-    var savedAdhan = NoorStorage.get('adhan_reciter', null);
+    populateAdhanReciterSelect();
     var adhanSel = document.getElementById('adhanReciterSel');
     if (adhanSel) {
-      if (savedAdhan) adhanSel.value = savedAdhan;
       adhanSel.addEventListener('change', function () { changeAdhanReciter(this.value); });
     }
 
@@ -1993,6 +2253,12 @@ function highlightPlayingAyah(ayahNum) {
 if (typeof window !== 'undefined') window.highlightPlayingAyah = highlightPlayingAyah;
 
 function addBM(s, a) {
+  s = parseInt(s, 10);
+  a = parseInt(a, 10);
+  if (!isValidAyahRef(s, a)) {
+    showToast('Invalid surah or ayah reference', 'warning');
+    return;
+  }
   // Сохраняем локально в localStorage всегда!
   var localBMs;
   try {
@@ -2167,7 +2433,10 @@ function onEnd() {
 // ── PRAYER PAGE ──
 function loadPrayerBig(userInitiated) {
   var settings = getPrayerSettings();
-  var cacheKey = 'prayer_cache_' + settings.method + '_' + settings.school;
+  var now = new Date();
+  var dateStr = _formatAladhanDate(now);
+  var cacheKey = 'prayer_cache_' + dateStr + '_' + settings.method + '_' + settings.school;
+  var PRAYER_CACHE_TTL = 30 * 60 * 1000;
   var err = function() {
     var lastCoords = null;
     try {
@@ -2178,7 +2447,11 @@ function loadPrayerBig(userInitiated) {
     }
     var la = lastCoords ? lastCoords.lat : 21.3891;
     var lo = lastCoords ? lastCoords.lng : 39.8579;
-    var t = calculateOfflinePrayerTimes(la, lo, new Date(), { method: settings.method, hanafi: settings.hanafi });
+    var t = calculateOfflinePrayerTimes(la, lo, new Date(), {
+      method: settings.method,
+      hanafi: settings.hanafi,
+      timeZone: lastCoords && lastCoords.tz ? lastCoords.tz : undefined
+    });
     set('bft', t.Fajr); set('bst', t.Sunrise); set('bdt', t.Dhuhr);
     set('bat', t.Asr); set('bmt', t.Maghrib); set('bit', t.Isha);
     set('ft', t.Fajr); set('srt', t.Sunrise); set('dt', t.Dhuhr);
@@ -2190,26 +2463,40 @@ function loadPrayerBig(userInitiated) {
     const loc = document.getElementById('locLabel');
     if (loc) loc.textContent = "📍 Calculated offline for last known position";
   };
+  var applyLoaded = function (t, tzLabel) {
+    set('bft', t.Fajr); set('bst', t.Sunrise); set('bdt', t.Dhuhr);
+    set('bat', t.Asr); set('bmt', t.Maghrib); set('bit', t.Isha);
+    set('ft', t.Fajr); set('srt', t.Sunrise); set('dt', t.Dhuhr);
+    set('at', t.Asr); set('mt', t.Maghrib); set('it', t.Isha);
+    updatePrayerCards(t);
+    hlPrayer(t); schedulePrayer(t);
+    const loc = document.getElementById('locLabel');
+    if (loc) loc.textContent = tzLabel ? `📍 Location found · ${tzLabel}` : "📍 Prayer times loaded";
+  };
+  if (!userInitiated) {
+    try {
+      var cachedRaw = localStorage.getItem(cacheKey);
+      if (cachedRaw) {
+        var cachedParsed = JSON.parse(cachedRaw);
+        if (cachedParsed && cachedParsed.data && (Date.now() - cachedParsed.ts < PRAYER_CACHE_TTL)) {
+          applyLoaded(cachedParsed.data, cachedParsed.tz || '');
+          return;
+        }
+      }
+    } catch (e) { /* ignore cache parse errors */ }
+  }
   var fetchPrayer = function (la, lo) {
-    try { localStorage.setItem('last_coords', JSON.stringify({lat: la, lng: lo})); } catch(e) {
-      console.warn('Error saving last_coords:', e);
-    }
-    fetch(`${API_BASE}/prayer-times/?lat=${la}&lng=${lo}&method=${settings.method}&school=${settings.school}`)
+    _saveLastCoords(la, lo);
+    fetch(`${API_BASE}/prayer-times/?lat=${la}&lng=${lo}&method=${settings.method}&school=${settings.school}&date=${dateStr}`)
       .then(function (r) { return r.json(); }).then(function (d) {
         if (!d || !d.data || !d.data.timings) throw new Error('Invalid prayer data response');
         var t = d.data.timings;
-        try { localStorage.setItem(cacheKey, JSON.stringify({ts: Date.now(), data: t})); } catch(e) {
+        var tzName = (d.data.meta && d.data.meta.timezone) || '';
+        _saveLastCoords(la, lo, tzName);
+        try { localStorage.setItem(cacheKey, JSON.stringify({ts: Date.now(), data: t, tz: tzName})); } catch(e) {
           console.warn('Error saving prayer cache:', e);
         }
-        set('bft', t.Fajr); set('bst', t.Sunrise); set('bdt', t.Dhuhr);
-        set('bat', t.Asr); set('bmt', t.Maghrib); set('bit', t.Isha);
-        set('ft', t.Fajr); set('srt', t.Sunrise); set('dt', t.Dhuhr);
-        set('at', t.Asr); set('mt', t.Maghrib); set('it', t.Isha);
-        updatePrayerCards(t, d.data.date);
-        hlPrayer(t); schedulePrayer(t);
-        const city = (d.data.meta && d.data.meta.timezone) || '';
-        const loc = document.getElementById('locLabel');
-        if (loc) loc.textContent = `📍 Location found · ${city}`;
+        applyLoaded(t, tzName);
       }).catch(err);
   };
   var fb = async function() {
@@ -2261,9 +2548,9 @@ function updatePrayerCards(t) {
   ];
   prayers.forEach(function (p) {
     var e = document.getElementById(p.id); if (!e) return;
-    var tm = timeMap[p.name]; if (!tm) return;
-    var parts = tm.split(':').map(Number);
-    var h = parts[0], m = parts[1];
+    var mins = _parseHHMMMinutes(timeMap[p.name]);
+    if (isNaN(mins)) { e.classList.remove('now'); return; }
+    var h = Math.floor(mins / 60), m = mins % 60;
     var next = new Date(); next.setHours(h, m, 0, 0);
     var diff = next - now;
     if (diff > 0 && diff < 86400000) { set(p.tip, Math.round(diff / 60000) + 'm left'); e.classList.add('now'); }
@@ -2319,6 +2606,13 @@ if (typeof window !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     calculateOfflinePrayerTimes,
+    resolveCoordsTimeZoneOffset,
+    getTimeZoneOffsetHours,
+    inferTimeZoneFromCoords,
+    cleanQuranText,
+    stripLeadingBasmala,
+    getSurahAyahCount,
+    isValidAyahRef,
     calculateQiblaBearing,
     calculateQiblaDistanceKm,
     toHijri,

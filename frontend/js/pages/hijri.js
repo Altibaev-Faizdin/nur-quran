@@ -1,19 +1,23 @@
 'use strict';
 
-const ISLAMIC_MONTHS = [
-  'Muharram',
-  'Safar',
-  'Rabi al-awwal',
-  'Rabi al-thani',
-  'Jumada al-awwal',
-  'Jumada al-thani',
-  'Rajab',
-  "Sha'ban",
-  'Ramadan',
-  'Shawwal',
-  "Dhu al-Qi'dah",
-  'Dhu al-Hijjah',
-];
+function getHijriMonths() {
+  return Array.isArray(window.HM) && window.HM.length === 12
+    ? window.HM
+    : [
+        'Muharram',
+        'Safar',
+        'Rabi I',
+        'Rabi II',
+        'Jumada I',
+        'Jumada II',
+        'Rajab',
+        "Sha'ban",
+        'Ramadan',
+        'Shawwal',
+        "Dhul Qa'dah",
+        'Dhul Hijjah',
+      ];
+}
 
 const MONTH_DESCRIPTIONS = [
   'The sacred month',
@@ -101,11 +105,12 @@ function displayCurrentDate() {
   const htEl = document.getElementById('hijriText');
   const cmEl = document.getElementById('currentMonth');
   const mdEl = document.getElementById('monthDescription');
+  const months = getHijriMonths();
   if (gEl)
     gEl.textContent = now.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
   if (hEl) hEl.textContent = `${hijri.day} / ${hijri.month} / ${hijri.year}`;
-  if (htEl) htEl.textContent = `${hijri.day} ${ISLAMIC_MONTHS[hijri.month - 1]} ${hijri.year}ھ`;
-  if (cmEl) cmEl.textContent = ISLAMIC_MONTHS[hijri.month - 1];
+  if (htEl) htEl.textContent = `${hijri.day} ${months[hijri.month - 1]} ${hijri.year} AH`;
+  if (cmEl) cmEl.textContent = months[hijri.month - 1];
   if (mdEl) mdEl.textContent = MONTH_DESCRIPTIONS[hijri.month - 1];
 }
 
@@ -113,6 +118,7 @@ function displayEvents() {
   const grid = document.getElementById('eventsGrid');
   if (!grid) return;
   const now = new Date();
+  const months = getHijriMonths();
   grid.innerHTML = '';
 
   ISLAMIC_EVENTS.forEach((evt) => {
@@ -128,7 +134,7 @@ function displayEvents() {
     name.textContent = evt.name;
     const date = document.createElement('div');
     date.className = 'event-date';
-    date.textContent = `${evt.hijriDay} ${ISLAMIC_MONTHS[evt.hijriMonth - 1]}`;
+    date.textContent = `${evt.hijriDay} ${months[evt.hijriMonth - 1]}`;
 
     const cd = document.createElement('div');
     cd.className = 'event-countdown';
@@ -155,7 +161,7 @@ function displayMonths() {
   const list = document.getElementById('monthsList');
   if (!list) return;
   list.innerHTML = '';
-  ISLAMIC_MONTHS.forEach((month, idx) => {
+  getHijriMonths().forEach((month, idx) => {
     const card = document.createElement('div');
     card.className = 'month-card';
     const num = document.createElement('div');

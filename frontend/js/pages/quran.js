@@ -188,19 +188,20 @@ async function openS(n) {
     const ar = d.data[0].ayahs;
     const tr = (d.data[1] && d.data[1].ayahs) || [];
     const translit = (d.data[2] && d.data[2].ayahs) || [];
-    const bismillahRegex =
-      /^بِسْمِ\s*[ٱا]للَّ?[-ـ\u0640]*[ٰ\u0670]?هِ\s*[ٱا]لرَّحْمَ?[-ـ\u0640]*[ٰ\u0670]?نِ\s*[ٱا]لرَّحِيمِ\s*/u;
 
     if (!alist) return;
     alist.innerHTML = '';
 
     ar.forEach((a, i) => {
-      const trText = (tr[i] && tr[i].text) || '';
-      const translitText = (translit[i] && translit[i].text) || '';
-      let arText = a.text || '';
-      if (n !== 1 && a.numberInSurah === 1) {
-        arText = arText.replace(bismillahRegex, '');
-      }
+      const trText = window.cleanQuranText
+        ? window.cleanQuranText((tr[i] && tr[i].text) || '')
+        : (tr[i] && tr[i].text) || '';
+      const translitText = window.cleanQuranText
+        ? window.cleanQuranText((translit[i] && translit[i].text) || '')
+        : (translit[i] && translit[i].text) || '';
+      const arText = window.stripLeadingBasmala
+        ? window.stripLeadingBasmala(a.text || '', n, a.numberInSurah)
+        : a.text || '';
 
       const card = document.createElement('div');
       card.className = 'ac';

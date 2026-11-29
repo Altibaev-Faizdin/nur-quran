@@ -12,6 +12,7 @@ from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
+from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db import DatabaseError, IntegrityError, connection, transaction
@@ -139,17 +140,16 @@ def surah_detail(request, surah_number: int):
         "uz": "uz.sodik",
     }
     edition = edition_map.get(lang, "en.asad")
-    url = f"{ALQURAN_BASE}/surah/{surah_number}/editions/quran-uthmani,{edition}"
+    url = f"{ALQURAN_BASE}/surah/{surah_number}/editions/quran-uthmani,{edition},en.transliteration"
     data = fetch_external_api(url)
     return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(["GET"])
-@cache_page(60 * 30)
 def prayer_times(request):
     """
     GET /api/prayer-times/?lat=X&lng=Y&method=3&school=0&date=DD-MM-YYYY
-    Get prayer times for given coordinates using aladhan.com with validation.
+    Get prayer times for given coordinates using aladhan.com with validation and normalized cache.
     """
     lat_raw = request.query_params.get("lat", "21.3891")
     lng_raw = request.query_params.get("lng", "39.8579")
@@ -198,18 +198,23 @@ def prayer_times(request):
     else:
         target_date = date.today().strftime("%d-%m-%Y")
 
+    cache_key = f"nq:prayer:{lat:.2f}:{lng:.2f}:{method}:{school}:{target_date}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return Response(cached, status=status.HTTP_200_OK)
+
     url = f"{ALADHAN_BASE}/timings/{target_date}?latitude={lat}&longitude={lng}&method={method}&school={school}"
 
     data = fetch_external_api(url)
+    cache.set(cache_key, data, timeout=60 * 30)
     return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(["GET"])
-@cache_page(60 * 60 * 12)
 def hijri_date(request):
     """
     GET /api/hijri-date/
-    Return today's Gregorian date converted to Hijri.
+    Return today's Gregorian date converted to Hijri with normalized date cache.
     """
     date_param = request.query_params.get("date", "").strip()
     if date_param:
@@ -222,8 +227,14 @@ def hijri_date(request):
     else:
         target_date = date.today().strftime("%d-%m-%Y")
 
+    cache_key = f"nq:hijri:{target_date}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return Response(cached, status=status.HTTP_200_OK)
+
     url = f"{ALADHAN_BASE}/gToH?date={target_date}"
     data = fetch_external_api(url)
+    cache.set(cache_key, data, timeout=60 * 60 * 12)
     return Response(data, status=status.HTTP_200_OK)
 
 
