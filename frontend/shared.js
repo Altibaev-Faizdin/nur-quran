@@ -31,10 +31,10 @@ const NoorStorage = {
       if (v === null) return defaultVal;
       try {
         return JSON.parse(v);
-      } catch (e) {
+      } catch (_e) {
         return v;
       }
-    } catch (e) {
+    } catch (_e) {
       return defaultVal;
     }
   },
@@ -92,7 +92,7 @@ if (typeof window !== 'undefined') {
     ['access_token', 'refresh_token', 'nq_access_token', 'nq_refresh_token'].forEach(function(k) {
       localStorage.removeItem(k);
     });
-  } catch (e) { /* storage disabled */ }
+  } catch (_e) { /* storage disabled */ }
 }
 
 // ── RESILIENT SURAH FETCHER (Offline IndexedDB -> Backend -> alquran.cloud) ──
@@ -112,7 +112,7 @@ async function fetchSurahData(surahNum, lang) {
           return cached;
         }
         if (hasTranslit) {
-          _backgroundSyncSurah(surahNum, lang, edition);
+          _backgroundSyncSurah(surahNum, lang);
           return cached;
         }
         staleCached = cached;
@@ -139,7 +139,7 @@ async function fetchSurahData(surahNum, lang) {
         return d;
       }
     }
-  } catch (e) {
+  } catch (_e) {
     // Backend offline / timeout -> proceed directly to alquran.cloud
   }
 
@@ -186,7 +186,7 @@ async function fetchSurahData(surahNum, lang) {
   }
 }
 
-async function _backgroundSyncSurah(surahNum, lang, edition) {
+async function _backgroundSyncSurah(surahNum, lang) {
   try {
     const res = await fetch(`${API_BASE}/surahs/${surahNum}/?lang=${lang}`);
     if (res.ok) {
@@ -742,7 +742,7 @@ function toHijri(date, adjustment) {
     try {
       adjustment = parseInt(localStorage.getItem('nq_hijri_adj') || '0', 10);
       if (isNaN(adjustment)) adjustment = 0;
-    } catch (e) {
+    } catch (_e) {
       adjustment = 0;
     }
   }
@@ -763,7 +763,7 @@ function toHijri(date, adjustment) {
       if (p.type === 'day') day = parseInt(p.value, 10);
     });
     return { day: day, month: m - 1, year: y };
-  } catch (err) {
+  } catch (_err) {
     const jd = Math.floor(d.getTime() / 86400000) + 2440587.5;
     let l = Math.floor(jd) - 1948440 + 10632, n = Math.floor((l - 1) / 10631);
     l = l - 10631 * n + 354;
@@ -842,7 +842,7 @@ function getTimeZoneOffsetHours(timeZone, date) {
       var mins = parseInt(m[3] || '0', 10);
       return sign * (hrs + mins / 60);
     }
-  } catch (e) { /* unsupported IANA timezone */ }
+  } catch (_e) { /* unsupported IANA timezone */ }
   return null;
 }
 
@@ -906,7 +906,7 @@ function resolveCoordsTimeZoneOffset(latitude, longitude, date, explicitTimeZone
           if (savedOff !== null && !isNaN(savedOff)) return savedOff;
         }
       }
-    } catch (e) { /* ignore storage errors */ }
+    } catch (_e) { /* ignore storage errors */ }
   }
   var guessedTz = inferTimeZoneFromCoords(latitude, longitude);
   if (guessedTz) {
@@ -1217,7 +1217,7 @@ function loadPrayer(userInitiated) {
           return fetchPrayer(c.lat, c.lng);
         }
       }
-    } catch (e) { /* ignore */ }
+    } catch (_e) { /* ignore */ }
     err();
   };
   if (!userInitiated || typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -1363,7 +1363,7 @@ function _getActiveLang() {
     return (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) ||
       (typeof localStorage !== 'undefined' && localStorage.getItem('lang')) ||
       'en';
-  } catch (e) {
+  } catch (_e) {
     return 'en';
   }
 }
@@ -1424,7 +1424,7 @@ async function _loadRuntimeConfig() {
         window.NQ_AUDIO_CDN_BASE = String(cfg.audioCdnBase).replace(/\/+$/, '') + '/';
       }
     }
-  } catch (e) { /* Static/offline deployments operate without backend config */ }
+  } catch (_e) { /* Static/offline deployments operate without backend config */ }
 }
 
 // ── IN-MEMORY ACCESS TOKEN + HTTPONLY COOKIE AUTH MANAGER ──
@@ -1448,16 +1448,16 @@ const NoorAuth = (function () {
   }
 
   function isHintActive() {
-    try { return localStorage.getItem('nq_session_hint') === '1'; } catch (e) { return false; }
+    try { return localStorage.getItem('nq_session_hint') === '1'; } catch (_e) { return false; }
   }
 
   function setSession(data) {
     if (data && data.access) _accessToken = data.access;
     if (data && data.username) {
       _username = data.username;
-      try { localStorage.setItem('nq_username_hint', data.username); } catch (e) { /* ignore */ }
+      try { localStorage.setItem('nq_username_hint', data.username); } catch (_e) { /* ignore */ }
     }
-    try { localStorage.setItem('nq_session_hint', '1'); } catch (e) { /* ignore */ }
+    try { localStorage.setItem('nq_session_hint', '1'); } catch (_e) { /* ignore */ }
     _syncUIState();
   }
 
@@ -1471,7 +1471,7 @@ const NoorAuth = (function () {
       Object.keys(localStorage).forEach(function (k) {
         if (k.indexOf('prayer_cache_') === 0) localStorage.removeItem(k);
       });
-    } catch (e) { /* ignore */ }
+    } catch (_e) { /* ignore */ }
     _syncUIState();
   }
 
@@ -1479,7 +1479,7 @@ const NoorAuth = (function () {
 
   function getUsername() {
     if (_username) return _username;
-    try { return localStorage.getItem('nq_username_hint') || ''; } catch (e) { return ''; }
+    try { return localStorage.getItem('nq_username_hint') || ''; } catch (_e) { return ''; }
   }
 
   function isAuthenticated() {
@@ -1522,7 +1522,7 @@ const NoorAuth = (function () {
     }
     try {
       return await refreshAccessToken();
-    } catch (e) {
+    } catch (_e) {
       return null;
     }
   }
@@ -1682,7 +1682,7 @@ if (typeof window !== 'undefined') {
       { code: 'uz', label: "O'zbek 🇺🇿" }
     ];
     var saved = 'en';
-    try { saved = localStorage.getItem('lang') || 'en'; } catch (e) { /* ignore */ }
+    try { saved = localStorage.getItem('lang') || 'en'; } catch (_e) { /* ignore */ }
     langs.forEach(function (l) {
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -1716,7 +1716,7 @@ function parseJwt(token) {
       return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
     }).join(''));
     return JSON.parse(jsonPayload);
-  } catch (e) {
+  } catch (_e) {
     return null;
   }
 }
@@ -1746,7 +1746,7 @@ if (typeof window !== 'undefined') {
     if ((!token || !isTokenValid(token, 30)) && NoorAuth.isAuthenticated()) {
       try {
         token = await NoorAuth.refreshAccessToken();
-      } catch (e) {
+      } catch (_e) {
         token = null;
       }
     }
@@ -1768,7 +1768,7 @@ if (typeof window !== 'undefined') {
           headers['Authorization'] = `Bearer ${newToken}`;
           res = await fetch(url, Object.assign({}, fetchOpts, { headers: headers }));
         }
-      } catch (e) {
+      } catch (_e) {
         NoorAuth.clearSession();
       }
     }
@@ -1876,7 +1876,7 @@ window.shareAyah = async function(surahNum, ayahNum, arText, trText) {
         url: shareUrl
       });
       return;
-    } catch (e) {
+    } catch (_e) {
       // User dismissed or share error
     }
   }
@@ -1884,7 +1884,7 @@ window.shareAyah = async function(surahNum, ayahNum, arText, trText) {
   try {
     await navigator.clipboard.writeText(shareText);
     showToast('Ayah copied to clipboard! 📋', 'success');
-  } catch (e) {
+  } catch (_e) {
     var ta = document.createElement('textarea');
     ta.value = shareText;
     document.body.appendChild(ta);
@@ -2881,7 +2881,7 @@ function addBM(s, a) {
   var localBMs;
   try {
     localBMs = JSON.parse(localStorage.getItem('nq_local_bookmarks') || '[]');
-  } catch (e) { localBMs = []; }
+  } catch (_e) { localBMs = []; }
 
   var exists = localBMs.some(function(bm) { return bm.surah_number === s && bm.ayah_number === a; });
   if (!exists) {
@@ -3048,18 +3048,17 @@ function closeAudio() {
   NoorAudioManager.dismissBar();
 }
 
-// updP — progress update for reciters.html seek bar
-function updP() {
-  var aud = document.getElementById('aud'); if (!aud) return;
-  var p = aud.duration ? aud.currentTime / aud.duration * 100 : 0;
-  var sl = document.getElementById('seekSlider'); if (sl) sl.value = p;
-}
 function seekAudio() {
   var sl = document.getElementById('seekSlider');
   if (sl) NoorAudioManager.seekFraction(parseFloat(sl.value) / 100);
 }
-function onEnd() {
-  NoorAudioManager.next();
+if (typeof window !== 'undefined') {
+  window.addBM = addBM;
+  window.quickPlay = quickPlay;
+  window.togPlay = togPlay;
+  window.stopSurah = stopSurah;
+  window.closeAudio = closeAudio;
+  window.seekAudio = seekAudio;
 }
 
 // ── PRAYER PAGE ──
@@ -3115,7 +3114,7 @@ function loadPrayerBig(userInitiated) {
           return;
         }
       }
-    } catch (e) { /* ignore cache parse errors */ }
+    } catch (_e) { /* ignore cache parse errors */ }
   }
   var fetchPrayer = function (la, lo) {
     _saveLastCoords(la, lo);
@@ -3159,7 +3158,7 @@ function loadPrayerBig(userInitiated) {
           return fetchPrayer(lc.lat, lc.lng);
         }
       }
-    } catch (e) { /* ignore */ }
+    } catch (_e) { /* ignore */ }
     return err();
   }
   navigator.geolocation.getCurrentPosition(
