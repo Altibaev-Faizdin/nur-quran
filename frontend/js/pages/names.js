@@ -2,6 +2,9 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   if (typeof window.loadNames === 'function') window.loadNames();
+  document.addEventListener('langChange', () => {
+    if (typeof window.loadNames === 'function') window.loadNames();
+  });
 
   const searchInput = document.getElementById('namesSearch');
   if (searchInput) {

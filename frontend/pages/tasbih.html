@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link id="noorFonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@500;700&family=Lato:wght@300;400;700&family=Scheherazade+New:wght@400;700&display=swap" media="print">
-  <link rel="stylesheet" href="../shared.css?v=a2c65ce9">
-  <link rel="stylesheet" href="../css/pages.css?v=293e1e63">
+  <link rel="stylesheet" href="../shared.css?v=ee4e0bf5">
+  <link rel="stylesheet" href="../css/pages.css?v=7bbe4e9b">
 </head>
 <body class="page-tasbih">
   <div class="cur" id="cur"></div><div class="cur-t" id="cur-t"></div>
@@ -62,25 +62,25 @@
 
   <main id="main-content" class="wrap">
     <div class="ph fi">
-      <div class="stag">سبحة إلكترونية</div>
-      <h1 class="st">Tasbih <span>Counter</span></h1>
+      <div class="stag" lang="ar" dir="rtl">سبحة إلكترونية</div>
+      <h1 class="st"><span data-i18n="tasbih_title_p1">Tasbih </span><span data-i18n="tasbih_title_p2">Counter</span></h1>
       <div class="sl"></div>
-      <p class="ph-sub">Interactive digital prayer beads with sound and haptics</p>
+      <p class="ph-sub" data-i18n="tasbih_sub">Interactive digital prayer beads with sound and haptics</p>
     </div>
 
     <div class="tasbih-wrapper fi">
       <div class="tasbih-card">
-        <div class="completed-badge" id="completedBadge">
+        <div class="completed-badge" id="completedBadge" role="status" aria-live="polite" data-i18n="tasbih_goal_reached">
           Mashallah! Goal Reached 🤲
         </div>
 
-        <div class="dhikr-ar" id="dhikrAr">سُبْحَانَ اللَّهِ</div>
+        <div class="dhikr-ar" id="dhikrAr" lang="ar" dir="rtl">سُبْحَانَ اللَّهِ</div>
         <div class="dhikr-en" id="dhikrEn">Subhan'Allah — Glory be to Allah</div>
 
         <div class="bead-circle-container">
           <button type="button" class="bead-circle-btn" id="beadBtn" aria-label="Tap to count dhikr">
             <div class="counter-num" id="counterDisplay">0</div>
-            <div class="bead-hint">TAP / SPACE</div>
+            <div class="bead-hint" data-i18n="tasbih_tap_hint">TAP / SPACE</div>
           </button>
         </div>
 
@@ -89,7 +89,7 @@
         </div>
 
         <div class="goal-row">
-          <span class="goal-label">Goal:</span>
+          <span class="goal-label" data-i18n="tasbih_goal_label">Goal:</span>
           <button type="button" class="goal-pill active" data-goal="33">33</button>
           <button type="button" class="goal-pill" data-goal="99">99</button>
           <button type="button" class="goal-pill" data-goal="100">100</button>
@@ -97,11 +97,11 @@
         </div>
 
         <div class="tasbih-actions">
-          <button type="button" id="prevDhikrBtn" class="t-btn" title="Previous Dhikr">◀ Prev</button>
-          <button type="button" id="decCounterBtn" class="t-btn" title="Subtract 1">➖ -1</button>
-          <button type="button" id="resetCounterBtn" class="t-btn danger" title="Reset Counter">🔄 Reset</button>
-          <button type="button" id="nextDhikrBtn" class="t-btn" title="Next Dhikr">Next ▶</button>
-          <button type="button" id="saveSessionBtn" class="t-btn" title="Save today's session">💾 Save</button>
+          <button type="button" id="prevDhikrBtn" class="t-btn" title="Previous Dhikr" data-i18n="tasbih_prev">◀ Prev</button>
+          <button type="button" id="decCounterBtn" class="t-btn" title="Subtract 1" data-i18n="tasbih_dec">➖ -1</button>
+          <button type="button" id="resetCounterBtn" class="t-btn danger" title="Reset Counter" data-i18n="tasbih_reset_btn">🔄 Reset</button>
+          <button type="button" id="nextDhikrBtn" class="t-btn" title="Next Dhikr" data-i18n="tasbih_next">Next ▶</button>
+          <button type="button" id="saveSessionBtn" class="t-btn" title="Save today's session" data-i18n="tasbih_save">💾 Save</button>
         </div>
 
         <div class="preset-grid" id="dhikrPresets"></div>
@@ -158,8 +158,8 @@
   </div>
   <div id="sheetOverlay" class="sheet-overlay" data-action="toggle-mobile-account"></div>
 
-  <script defer src="../shared.js?v=b75bdbea"></script>
+  <script defer src="../shared.js?v=945dfd7a"></script>
   <script defer src="../js/pages/tasbih.js?v=2cfc985d"></script>
-  <script defer src="../i18n.js?v=da78a6ab"></script>
+  <script defer src="../i18n.js?v=2946b9c5"></script>
 </body>
 </html>

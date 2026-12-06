@@ -33,7 +33,8 @@ function createSurahNode(s) {
   if (s.v) {
     const sv = document.createElement('div');
     sv.className = 'sv';
-    sv.textContent = `${s.v} verses`;
+    const verseLabel = typeof window.t === 'function' ? window.t('surah_verses', 'verses') : 'verses';
+    sv.textContent = `${s.v} ${verseLabel}`;
     info.appendChild(sv);
   }
   item.append(num, info);
@@ -109,12 +110,16 @@ async function refreshOfflineBadge() {
   const count = await window.NoorDB.getCachedSurahCount(CLANG || 'en');
   badge.classList.remove('ready');
   if (count >= 114) {
-    badge.textContent = '✓ 114/114 Ready';
+    badge.textContent =
+      typeof window.t === 'function'
+        ? window.t('offline_status_ready', '✓ 114/114 Ready')
+        : '✓ 114/114 Ready';
     badge.classList.add('ready');
   } else if (count > 0) {
     badge.textContent = `${count}/114 Cached`;
   } else {
-    badge.textContent = 'Not Downloaded';
+    badge.textContent =
+      typeof window.t === 'function' ? window.t('offline_status_none', 'Not Downloaded') : 'Not Downloaded';
   }
 }
 
@@ -293,6 +298,8 @@ async function openS(n) {
 
       const dAr = document.createElement('div');
       dAr.className = 'aarb';
+      dAr.lang = 'ar';
+      dAr.dir = 'rtl';
       dAr.textContent = arText;
       card.append(top, dAr);
       if (trText) {
@@ -439,6 +446,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.addEventListener('langChange', (e) => {
     CLANG = e.detail;
+    filterS(document.getElementById('srch')?.value || '');
     refreshOfflineBadge();
     if (CUR) openS(CUR.n);
   });

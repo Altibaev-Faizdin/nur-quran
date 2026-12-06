@@ -22,11 +22,14 @@
   --glass:  rgba(6,15,46,0.75);
   --green:  #2ecc71;
   --text:   #c8d8f0;
+  --font-ar: 'Amiri Quran', 'Scheherazade New', 'Amiri', serif;
   --ayah-font-size: 1.8rem;
   --r:      0.3s cubic-bezier(.4,0,.2,1);
 }
 
 *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[role="button"]:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--goldL);outline-offset:2px}
+select option{background:#060f2e;color:#f0f4ff}
 html{scroll-behavior:smooth;max-width:100%;overflow-x:hidden}
 body{background:var(--bg0);color:var(--white);font-family:'Lato',sans-serif;min-height:100vh;max-width:100%;overflow-x:hidden;cursor:default}
 ::-webkit-scrollbar{width:5px}
@@ -606,8 +609,8 @@ body:not(.is-logged-in) .account-dropdown [data-auth="out"] {
   box-shadow: 0 0 12px rgba(212, 160, 23, 0.2);
 }
 .rc-size-btn {
-  width: 32px;
-  height: 32px;
+  min-width: 44px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;

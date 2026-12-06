@@ -226,6 +226,8 @@ async function loadHadiths(page) {
 
     const arEl = document.createElement('div');
     arEl.className = 'hadith-arabic';
+    arEl.lang = 'ar';
+    arEl.dir = 'rtl';
     arEl.textContent = textAr;
     const enEl = document.createElement('div');
     enEl.className = 'hadith-english';
@@ -343,7 +345,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const en = card?.querySelector('.hadith-english')?.textContent || '';
       const text = ar + '\n\n' + en;
       if (navigator.share) {
-        navigator.share({ title: 'Hadith — Noor Al-Quran', text }).catch(() => {});
+        navigator.share({ title: 'Hadith — Noor Al-Quran', text }).catch((err) => {
+          if (err && err.name !== 'AbortError' && navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(() => {
+              window.showToast?.('Hadith copied for sharing! 📋', 'info');
+            });
+          }
+        });
       } else {
         navigator.clipboard?.writeText(text).then(() => {
           window.showToast?.('Hadith copied for sharing! 📋', 'info');

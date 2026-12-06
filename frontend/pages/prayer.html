@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link id="noorFonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@500;700&family=Lato:wght@300;400;700&family=Scheherazade+New:wght@400;700&display=swap" media="print">
-  <link rel="stylesheet" href="../shared.css?v=a2c65ce9">
-  <link rel="stylesheet" href="../css/pages.css?v=293e1e63">
+  <link rel="stylesheet" href="../shared.css?v=ee4e0bf5">
+  <link rel="stylesheet" href="../css/pages.css?v=7bbe4e9b">
 </head>
 <body class="page-prayer">
 <div class="cur" id="cur"></div><div class="cur-t" id="cur-t"></div>
@@ -61,17 +61,17 @@
 
 <main id="main-content" class="wrap">
   <div class="ph fi">
-    <div class="stag">أوقات الصلاة</div>
-    <h1 class="st">Prayer <span>Times</span></h1>
+    <div class="stag" lang="ar" dir="rtl">أوقات الصلاة</div>
+    <h1 class="st"><span data-i18n="prayer_title_p1">Prayer </span><span data-i18n="prayer_title_p2">Times</span></h1>
     <div class="sl"></div>
-    <p class="ph-sub" id="locLabel">Click button to load your prayer times</p>
+    <p class="ph-sub" id="locLabel" role="status" aria-live="polite" data-i18n="prayer_sub_default">Click button to load your prayer times</p>
   </div>
 
   <!-- BIG CLOCK & SETTINGS -->
   <div class="prayer-clock-box">
     <div class="prayer-big-clock" id="bigClock">00:00:00</div>
     <div class="prayer-big-date" id="bigDate">—</div>
-    <div class="prayer-big-hijri" id="bigHijri">—</div>
+    <div class="prayer-big-hijri" id="bigHijri" lang="ar" dir="rtl">—</div>
 
     <div class="prayer-settings-bar">
       <div class="prayer-setting-group">
@@ -89,8 +89,8 @@
       <div class="prayer-setting-group">
         <label for="prayerSchoolSelect" class="prayer-setting-label" data-i18n="prayer_asr_school">Asr Madhab:</label>
         <select id="prayerSchoolSelect" class="prayer-select">
-          <option value="0">Standard (Shafi, Maliki, Hanbali)</option>
-          <option value="1">Hanafi</option>
+          <option value="0" data-i18n="prayer_std_opt">Standard (Shafi, Maliki, Hanbali)</option>
+          <option value="1" data-i18n="prayer_hanafi_opt">Hanafi</option>
         </select>
       </div>
     </div>
@@ -100,17 +100,17 @@
 
   <section class="sec">
     <div class="prayer-big-grid fi" id="pbgrid">
-      <div class="card pbig" id="pb-fajr"><div class="pi-icon">🌙</div><div class="pi-name">FAJR</div><div class="pi-time" id="bft">—:—</div><div class="pi-ar">الفجر</div><div class="pi-left" id="bfl">—</div></div>
-      <div class="card pbig" id="pb-sunrise"><div class="pi-icon">🌅</div><div class="pi-name">SUNRISE</div><div class="pi-time" id="bst">—:—</div><div class="pi-ar">الشروق</div><div class="pi-left" id="bsl">—</div></div>
-      <div class="card pbig" id="pb-dhuhr"><div class="pi-icon">☀️</div><div class="pi-name">DHUHR</div><div class="pi-time" id="bdt">—:—</div><div class="pi-ar">الظهر</div><div class="pi-left" id="bdl">—</div></div>
-      <div class="card pbig" id="pb-asr"><div class="pi-icon">🌤️</div><div class="pi-name">ASR</div><div class="pi-time" id="bat">—:—</div><div class="pi-ar">العصر</div><div class="pi-left" id="bal">—</div></div>
-      <div class="card pbig" id="pb-maghrib"><div class="pi-icon">🌇</div><div class="pi-name">MAGHRIB</div><div class="pi-time" id="bmt">—:—</div><div class="pi-ar">المغرب</div><div class="pi-left" id="bml">—</div></div>
-      <div class="card pbig" id="pb-isha"><div class="pi-icon">🌃</div><div class="pi-name">ISHA</div><div class="pi-time" id="bit">—:—</div><div class="pi-ar">العشاء</div><div class="pi-left" id="bil">—</div></div>
+      <div class="card pbig" id="pb-fajr"><div class="pi-icon">🌙</div><div class="pi-name" data-i18n="prayer_fajr">FAJR</div><div class="pi-time" id="bft">—:—</div><div class="pi-ar" lang="ar" dir="rtl">الفجر</div><div class="pi-left" id="bfl">—</div></div>
+      <div class="card pbig" id="pb-sunrise"><div class="pi-icon">🌅</div><div class="pi-name" data-i18n="prayer_sunrise">SUNRISE</div><div class="pi-time" id="bst">—:—</div><div class="pi-ar" lang="ar" dir="rtl">الشروق</div><div class="pi-left" id="bsl">—</div></div>
+      <div class="card pbig" id="pb-dhuhr"><div class="pi-icon">☀️</div><div class="pi-name" data-i18n="prayer_dhuhr">DHUHR</div><div class="pi-time" id="bdt">—:—</div><div class="pi-ar" lang="ar" dir="rtl">الظهر</div><div class="pi-left" id="bdl">—</div></div>
+      <div class="card pbig" id="pb-asr"><div class="pi-icon">🌤️</div><div class="pi-name" data-i18n="prayer_asr">ASR</div><div class="pi-time" id="bat">—:—</div><div class="pi-ar" lang="ar" dir="rtl">العصر</div><div class="pi-left" id="bal">—</div></div>
+      <div class="card pbig" id="pb-maghrib"><div class="pi-icon">🌇</div><div class="pi-name" data-i18n="prayer_maghrib">MAGHRIB</div><div class="pi-time" id="bmt">—:—</div><div class="pi-ar" lang="ar" dir="rtl">المغرب</div><div class="pi-left" id="bml">—</div></div>
+      <div class="card pbig" id="pb-isha"><div class="pi-icon">🌃</div><div class="pi-name" data-i18n="prayer_isha">ISHA</div><div class="pi-time" id="bit">—:—</div><div class="pi-ar" lang="ar" dir="rtl">العشاء</div><div class="pi-left" id="bil">—</div></div>
     </div>
   </section>
 
-  <div class="adhan" id="adhan">
-    <div class="adl"><div class="adi">🕌</div><div><div class="adn" id="adn">Prayer Time</div><div class="ads" id="ads">—</div></div></div>
+  <div class="adhan" id="adhan" role="status" aria-live="polite">
+    <div class="adl"><div class="adi">🕌</div><div><div class="adn" id="adn" data-i18n="adhan_title">Prayer Time</div><div class="ads" id="ads">—</div></div></div>
     <div class="adr">
       <label for="adhanReciterSel" class="sr-only">Adhan reciter</label>
       <select class="adsel" id="adhanReciterSel" aria-label="Adhan reciter">
@@ -164,8 +164,8 @@
 </div>
 <div id="sheetOverlay" class="sheet-overlay" data-action="toggle-mobile-account"></div>
 
-<script defer src="../shared.js?v=b75bdbea"></script>
+<script defer src="../shared.js?v=945dfd7a"></script>
 <script defer src="../js/pages/prayer.js?v=80a5a37d"></script>
-<script defer src="../i18n.js?v=da78a6ab"></script>
+<script defer src="../i18n.js?v=2946b9c5"></script>
 </body>
 </html>

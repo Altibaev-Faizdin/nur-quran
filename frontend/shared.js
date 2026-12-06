@@ -1377,6 +1377,8 @@ function initNetworkTracker() {
     var banner = document.createElement('div');
     banner.id = 'noor-offline-banner';
     banner.className = 'noor-offline-banner';
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('aria-live', 'polite');
     var lang = _getActiveLang();
     var text = (lang === 'ru' ? 'Нет подключения к сети' : (lang === 'uz' ? "Internetga ulanish yo'q" : 'No internet connection'));
     var icSpan = document.createElement('span');
@@ -2436,7 +2438,17 @@ var NoorAudioManager = (function() {
         state.ayahNum = targetAyah;
         aud.currentTime = seekFrac * aud.duration;
         if (aud.paused) {
-          aud.play().catch(function() {});
+          aud.play().catch(function(err) {
+            if (err && err.name !== 'AbortError') {
+              state.isPlaying = false;
+              _syncUI();
+              if (err.name === 'NotAllowedError' && typeof showToast === 'function') {
+                showToast('Tap play to start audio recitation.', 'info');
+              } else {
+                console.warn('Audio resume failed:', err);
+              }
+            }
+          });
         }
         state.isPlaying = true;
         _syncUI();
@@ -2914,6 +2926,8 @@ function showToast(msg, type, duration) {
     container = document.createElement('div');
     container.id = 'noor-toast-container';
     container.className = 'noor-toast-container';
+    container.setAttribute('aria-live', 'polite');
+    container.setAttribute('aria-atomic', 'false');
     document.body.appendChild(container);
   }
 
@@ -2926,6 +2940,7 @@ function showToast(msg, type, duration) {
 
   var toast = document.createElement('div');
   toast.className = 'noor-toast toast-' + type;
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
 
   var iconSpan = document.createElement('span');
   iconSpan.className = 'noor-toast-icon';
@@ -3202,7 +3217,7 @@ function renderNames(names) {
     var div = document.createElement('div'); div.className = 'nc card';
     var meaning = (isRu && n.meaning_ru) ? n.meaning_ru : (n.meaning_en || '');
     var nNum = document.createElement('div'); nNum.className = 'nn2'; nNum.textContent = String(n.num);
-    var nAr = document.createElement('div'); nAr.className = 'na'; nAr.textContent = n.arabic || '';
+    var nAr = document.createElement('div'); nAr.className = 'na'; nAr.lang = 'ar'; nAr.dir = 'rtl'; nAr.textContent = n.arabic || '';
     var nTr = document.createElement('div'); nTr.className = 'nt'; nTr.textContent = n.transliteration || '';
     var nMn = document.createElement('div'); nMn.className = 'nm'; nMn.textContent = meaning;
     div.append(nNum, nAr, nTr, nMn);
@@ -3210,6 +3225,7 @@ function renderNames(names) {
   });
   ng.appendChild(frag);
 }
+if (typeof window !== 'undefined') window.loadNames = loadNames;
 
 if (typeof window !== 'undefined') {
   window.toggleMobileAccount = function() {

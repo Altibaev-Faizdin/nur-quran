@@ -270,6 +270,8 @@ function _renderAyahList() {
     content.className = 'ayah-content';
     const arab = document.createElement('div');
     arab.className = 'ayah-arab';
+    arab.lang = 'ar';
+    arab.dir = 'rtl';
     arab.textContent = a.arab || '';
     const trans = document.createElement('div');
     trans.className = 'ayah-trans';

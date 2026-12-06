@@ -167,12 +167,13 @@ function displayDuas(filter = 'all', search = '') {
   if (noResults) noResults.classList.toggle('hidden', filtered.length > 0);
   if (filtered.length === 0) return;
 
+  const tr = (k, fb) => (typeof window.t === 'function' ? window.t(k, fb) : fb);
   const catLabels = {
-    morning: '🌅 Morning',
-    evening: '🌙 Evening',
-    protection: '🛡️ Protection',
-    forgiveness: '🤲 Forgiveness',
-    blessing: '✨ Blessing',
+    morning: '🌅 ' + tr('dua_cat_morning', 'Morning'),
+    evening: '🌙 ' + tr('dua_cat_evening', 'Evening'),
+    protection: '🛡️ ' + tr('dua_cat_protection', 'Protection'),
+    forgiveness: '🤲 ' + tr('dua_cat_forgiveness', 'Forgiveness'),
+    blessing: tr('dua_cat_blessing', '✨ Blessing'),
   };
 
   filtered.forEach((d) => {
@@ -185,6 +186,8 @@ function displayDuas(filter = 'all', search = '') {
 
     const arEl = document.createElement('div');
     arEl.className = 'dua-ar';
+    arEl.lang = 'ar';
+    arEl.dir = 'rtl';
     arEl.textContent = d.ar;
 
     const enEl = document.createElement('div');
@@ -199,7 +202,7 @@ function displayDuas(filter = 'all', search = '') {
     btn.className = 'copy-btn';
     btn.type = 'button';
     btn.setAttribute('aria-label', 'Copy dua');
-    btn.textContent = '📋 Copy Dua';
+    btn.textContent = '📋 ' + tr('dua_copy_btn', 'Copy');
 
     card.append(catEl, arEl, enEl, ruEl, btn);
     grid.appendChild(card);
@@ -234,12 +237,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!navigator.clipboard) return;
     navigator.clipboard.writeText(text).then(() => {
       const orig = btn.textContent;
-      btn.textContent = '✓ Copied!';
+      btn.textContent = typeof window.t === 'function' ? window.t('dua_copied', '✓ Copied!') : '✓ Copied!';
       btn.classList.add('copied');
       setTimeout(() => {
         btn.textContent = orig;
         btn.classList.remove('copied');
       }, 2000);
     });
+  });
+
+  document.addEventListener('langChange', () => {
+    const search = document.getElementById('searchInput');
+    displayDuas(currentFilter, search ? search.value : '');
   });
 });
