@@ -3,7 +3,7 @@
  * Noor Al-Quran — Delegates audio playback, mirrors, speed, volume, and loops cleanly.
  */
 
-/* globals RECITER_ID, RECITER_SERVER, RECITERS, SURAHS, showToast */
+/* globals RECITER_ID, SURAHS, showToast */
 
 'use strict';
 
@@ -307,6 +307,18 @@ function _ensureTimings(duration) {
   });
 }
 
+function _getCharFraction(ayahNum) {
+  if (!PlayerState.ayahData.length || ayahNum <= 1) return 0;
+  const totalChars = PlayerState.ayahData.reduce((acc, a) => acc + (a.arab ? a.arab.length : 10), 0);
+  if (!totalChars) return Math.min(0.95, (ayahNum - 1) / Math.max(1, PlayerState.totalAyahs));
+  let beforeChars = 0;
+  for (const a of PlayerState.ayahData) {
+    if (a.num >= ayahNum) break;
+    beforeChars += a.arab ? a.arab.length : 10;
+  }
+  return Math.min(0.98, beforeChars / totalChars);
+}
+
 function playAyahAt(ayahNum, autoPlay = true) {
   if (!PlayerState.ayahData.length) return;
   const ayah = PlayerState.ayahData.find((a) => a.num === ayahNum) || PlayerState.ayahData[0];
@@ -315,6 +327,7 @@ function playAyahAt(ayahNum, autoPlay = true) {
   PlayerState.ayahNum = ayah.num;
   const mgr = _mgr();
   const aud = document.getElementById('aud');
+  const recId = _getReciterId();
   const dur =
     (aud && aud.duration && !isNaN(aud.duration) ? aud.duration : 0) || (mgr && mgr.state.duration) || 0;
 
@@ -323,21 +336,28 @@ function playAyahAt(ayahNum, autoPlay = true) {
     _ensureTimings(dur);
     const timing = PlayerState.ayahTimings && PlayerState.ayahTimings.find((t) => t.num === ayah.num);
     if (timing) frac = timing.start / dur;
-  } else if (PlayerState.totalAyahs > 1 && ayah.num > 1) {
-    frac = Math.min(0.95, (ayah.num - 1) / PlayerState.totalAyahs);
+  } else {
+    frac = _getCharFraction(ayah.num);
   }
 
-  const surahStr = String(PlayerState.surahNum).padStart(3, '0') + '.mp3';
-  const sameSurahLoaded = !!(aud && aud.src && aud.src.includes(surahStr));
+  const sameSurahLoaded = !!(
+    mgr &&
+    mgr.state.mode === 'surah' &&
+    mgr.state.surahNum === PlayerState.surahNum &&
+    mgr.state.reciterId === recId &&
+    aud &&
+    aud.src &&
+    aud.src !== window.location.href
+  );
 
   if (mgr) {
     if (sameSurahLoaded && dur > 0) {
       mgr.seekFraction(frac);
       if (autoPlay && aud.paused) mgr.togglePlay();
     } else if (autoPlay) {
-      mgr.playSurah(PlayerState.surahNum, _getReciterId(), frac);
+      mgr.playSurah(PlayerState.surahNum, recId, frac);
     } else {
-      mgr.stageSurah(PlayerState.surahNum, _getReciterId(), frac);
+      mgr.stageSurah(PlayerState.surahNum, recId, frac);
     }
   }
 
@@ -485,21 +505,7 @@ function _bindPlayerControls() {
 
   if (_volSlider) _volSlider.addEventListener('input', setVolume);
   if (_seekSliderB) _seekSliderB.addEventListener('input', seekFromBar);
-  if (_seekSliderP) {
-    _seekSliderP.addEventListener('input', seekFromPlayer);
-    const mgr = _mgr();
-    const startSeek = () => {
-      if (mgr) mgr.setSeeking(true);
-    };
-    const endSeek = () => {
-      if (mgr) mgr.setSeeking(false);
-    };
-    _seekSliderP.addEventListener('mousedown', startSeek);
-    _seekSliderP.addEventListener('touchstart', startSeek, { passive: true });
-    _seekSliderP.addEventListener('mouseup', endSeek);
-    _seekSliderP.addEventListener('touchend', endSeek);
-    _seekSliderP.addEventListener('change', endSeek);
-  }
+  if (_seekSliderP) _seekSliderP.addEventListener('input', seekFromPlayer);
   const searchEl = document.getElementById('surahSearch');
   if (searchEl) searchEl.addEventListener('input', (e) => filterSurahs(e.target.value));
 
@@ -507,10 +513,13 @@ function _bindPlayerControls() {
     const detail = e.detail || {};
     const cur = detail.currentTime || 0;
     const dur = detail.duration || 0;
-    if (dur > 0 && PlayerState.ayahData.length && !detail.isSeeking) {
+    if (dur > 0 && PlayerState.ayahData.length && !detail.isSeeking && !detail.seekingToFrac) {
       _ensureTimings(dur);
       if (PlayerState.ayahTimings) {
-        const currentAyah = PlayerState.ayahTimings.find((t) => cur >= t.start && cur < t.end);
+        const lastIdx = PlayerState.ayahTimings.length - 1;
+        const currentAyah = PlayerState.ayahTimings.find((t, idx) =>
+          idx === lastIdx ? cur >= t.start : cur >= t.start && cur < t.end
+        );
         if (currentAyah && currentAyah.num !== PlayerState.ayahNum) {
           PlayerState.ayahNum = currentAyah.num;
           _highlightAyah(currentAyah.num);

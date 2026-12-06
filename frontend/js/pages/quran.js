@@ -174,8 +174,20 @@ async function openS(n) {
   setTxt('ren', s.en);
   document.getElementById('rbis')?.classList.toggle('hidden', n === 1 || n === 9);
   document.getElementById('reader')?.classList.add('open');
-  document.getElementById('abar')?.classList.add('show');
-  setTxt('asn', `${s.ar} — ${s.en}`);
+
+  const isAudioBusy = !!(
+    window.NoorAudioManager?.state.isPlaying || window.NoorAudioManager?.state.isLoading
+  );
+  const selRec =
+    document.getElementById('quranReciterSel')?.value ||
+    localStorage.getItem('nq_quran_reciter') ||
+    'mishary_alafasy';
+  if (!isAudioBusy && window.NoorAudioManager && typeof window.NoorAudioManager.syncContext === 'function') {
+    window.NoorAudioManager.syncContext(n, 1, selRec);
+  } else if (!isAudioBusy) {
+    document.getElementById('abar')?.classList.add('show');
+    setTxt('asn', `${s.ar} — ${s.en}`);
+  }
 
   const alist = document.getElementById('alist');
   if (alist) alist.innerHTML = window.getAyahSkeletons(6);
@@ -308,6 +320,10 @@ document.addEventListener('DOMContentLoaded', () => {
       window.RECITERS.forEach((r) => recSel.add(new Option(r.en, r.id)));
     }
     recSel.value = savedReciter;
+    if (window.NoorAudioManager && typeof window.NoorAudioManager.syncContext === 'function') {
+      window.NoorAudioManager.syncContext(CUR ? CUR.n : 1, 1, recSel.value);
+      if (!CUR) document.getElementById('abar')?.classList.remove('show');
+    }
     recSel.addEventListener('change', function () {
       localStorage.setItem('nq_quran_reciter', this.value);
       if (window.NoorAudioManager?.state.isPlaying) {
@@ -316,6 +332,14 @@ document.addEventListener('DOMContentLoaded', () => {
           window.NoorAudioManager.state.ayahNum,
           this.value
         );
+      } else if (window.NoorAudioManager && typeof window.NoorAudioManager.syncContext === 'function') {
+        const wasBarOpen = document.getElementById('abar')?.classList.contains('show');
+        window.NoorAudioManager.syncContext(
+          CUR ? CUR.n : window.NoorAudioManager.state.surahNum,
+          1,
+          this.value
+        );
+        if (!wasBarOpen) document.getElementById('abar')?.classList.remove('show');
       }
     });
   }
@@ -364,8 +388,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('speedBtn')?.addEventListener('click', () => window.cycleAudioSpeed?.());
   document.getElementById('loopBtn')?.addEventListener('click', () => window.cycleAudioLoop?.());
   document.getElementById('closeAudioBtn')?.addEventListener('click', () => {
-    document.getElementById('abar')?.classList.remove('show');
-    window.NoorAudioManager.pause();
+    window.NoorAudioManager?.dismissBar?.();
     document.querySelectorAll('.ac.playing').forEach((el) => el.classList.remove('playing'));
   });
 

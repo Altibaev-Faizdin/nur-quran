@@ -1956,6 +1956,8 @@ var NoorAudioManager = (function() {
   var _urlIndex = 0;
   var _requestId = 0;
   var _initialized = false;
+  var _barDismissed = false;
+  var _pendingSeekFrac = false;
   var _attemptCleanup = null;
 
   function _emit(name, detail) {
@@ -2007,11 +2009,30 @@ var NoorAudioManager = (function() {
     _audio.onplaying = function() {
       state.isLoading = false;
       state.isPlaying = true;
+      _syncPlaybackState();
       _syncButtons();
     };
+    _audio.onpause = function() {
+      if (!state.isLoading && !_audio.ended && state.isPlaying) {
+        state.isPlaying = false;
+        _syncPlaybackState();
+        _syncUI();
+      }
+    };
     _audio.onended = function() {
+      _pendingSeekFrac = false;
       _handleEnded();
     };
+  }
+
+  function _syncPlaybackState() {
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused';
+      } catch (_e) {
+        /* ignore browsers with partial MediaSession support */
+      }
+    }
   }
 
   function _formatTime(sec) {
@@ -2072,6 +2093,7 @@ var NoorAudioManager = (function() {
       duration: dur,
       progressPct: pct,
       isSeeking: state.isSeeking,
+      seekingToFrac: _pendingSeekFrac,
       surahNum: state.surahNum,
       ayahNum: state.ayahNum,
       mode: state.mode,
@@ -2086,11 +2108,14 @@ var NoorAudioManager = (function() {
       if (btn) {
         btn.textContent = icon;
         btn.classList.toggle('is-loading', !!state.isLoading);
+        btn.setAttribute('aria-pressed', state.isPlaying ? 'true' : 'false');
       }
     });
     var volIcon = document.getElementById('volIcon');
     if (volIcon) {
-      volIcon.textContent = (state.isMuted || state.volume === 0) ? '🔇' : (state.volume < 0.4 ? '🔉' : '🔊');
+      var muted = state.isMuted || state.volume === 0;
+      volIcon.textContent = muted ? '🔇' : (state.volume < 0.4 ? '🔉' : '🔊');
+      volIcon.setAttribute('aria-pressed', muted ? 'true' : 'false');
     }
     var speedBtn = document.getElementById('speedBtn');
     if (speedBtn) {
@@ -2100,11 +2125,14 @@ var NoorAudioManager = (function() {
     if (loopBtn) {
       loopBtn.textContent = state.loopMode === 'off' ? '🔁 Off' : state.loopMode === 'inf' ? '🔁 ∞' : '🔁 ' + state.loopMode;
       loopBtn.classList.toggle('active', state.loopMode !== 'off');
+      loopBtn.setAttribute('aria-pressed', state.loopMode !== 'off' ? 'true' : 'false');
     }
     var repeatBtn = document.getElementById('repeatBtn');
     if (repeatBtn) {
-      repeatBtn.classList.toggle('active', state.loopMode === 'inf');
-      repeatBtn.title = state.loopMode === 'inf' ? 'Repeat: ON' : 'Repeat: OFF';
+      var repOn = state.loopMode === 'inf';
+      repeatBtn.classList.toggle('active', repOn);
+      repeatBtn.title = repOn ? 'Repeat: ON' : 'Repeat: OFF';
+      repeatBtn.setAttribute('aria-pressed', repOn ? 'true' : 'false');
     }
   }
 
@@ -2203,12 +2231,14 @@ var NoorAudioManager = (function() {
 
     var targetUrl = _candidateUrls[idx];
     var settled = false;
+    _pendingSeekFrac = !!(seekFractionVal > 0 && seekFractionVal < 1);
 
     var onMetaSeek = function() {
       if (reqId !== _requestId) return;
       if (seekFractionVal > 0 && seekFractionVal < 1 && a.duration && !isNaN(a.duration)) {
         a.currentTime = seekFractionVal * a.duration;
       }
+      _pendingSeekFrac = false;
     };
 
     var advanceMirror = function() {
@@ -2287,7 +2317,9 @@ var NoorAudioManager = (function() {
     if (typeof document === 'undefined') return;
 
     var abar = document.getElementById('abar');
-    if (abar && (_audio && _audio.src)) abar.classList.add('show');
+    if (abar && !_barDismissed && ((_audio && _audio.src && _audio.src !== window.location.href) || state.isPlaying || state.isLoading)) {
+      abar.classList.add('show');
+    }
 
     var sObj = (window.SURAHS || []).find(function(x) { return x.n === state.surahNum; });
     var rObj = (window.RECITERS || []).find(function(x) { return x.id === state.reciterId; });
@@ -2330,6 +2362,7 @@ var NoorAudioManager = (function() {
   function stageSurah(s, reciterId, seekFrac) {
     _requestId++;
     _clearAttemptHandlers();
+    _barDismissed = false;
     state.mode = 'surah';
     state.surahNum = s;
     state.ayahNum = 1;
@@ -2341,10 +2374,41 @@ var NoorAudioManager = (function() {
     _attemptAt(0, _requestId, false, seekFrac || 0);
   }
 
+  function syncContext(surahNum, ayahNum, reciterId) {
+    if (state.isPlaying || state.isLoading) return false;
+    var a = _getAudio();
+    var targetSurah = parseInt(surahNum, 10) || state.surahNum;
+    var targetAyah = parseInt(ayahNum, 10) || 1;
+    var targetReciter = reciterId || state.reciterId;
+    var changed = targetSurah !== state.surahNum || targetReciter !== state.reciterId;
+
+    state.surahNum = targetSurah;
+    state.ayahNum = targetAyah;
+    state.reciterId = targetReciter;
+    state.mode = reciterSupportsAyahAudio(targetReciter) ? 'ayah' : 'surah';
+
+    if (changed && a && a.src && a.paused) {
+      _requestId++;
+      _clearAttemptHandlers();
+      a.removeAttribute('src');
+      a.load();
+      state.currentTime = 0;
+      state.duration = 0;
+      _updateProgress();
+    }
+    _barDismissed = false;
+    _syncUI();
+    var abar = typeof document !== 'undefined' ? document.getElementById('abar') : null;
+    if (abar) abar.classList.add('show');
+    return true;
+  }
+
   function playAyah(s, a, reciterId) {
     var maxA = getSurahAyahCount(s) || 1;
     var targetAyah = Math.max(1, Math.min(maxA, parseInt(a, 10) || 1));
+    var prevReciter = state.reciterId;
     if (reciterId) state.reciterId = reciterId;
+    _barDismissed = false;
 
     var hasPerAyah = reciterSupportsAyahAudio(state.reciterId);
     if (!hasPerAyah) {
@@ -2359,8 +2423,8 @@ var NoorAudioManager = (function() {
       }
       var seekFrac = maxA > 1 && targetAyah > 1 ? Math.min(0.95, (targetAyah - 1) / maxA) : 0;
       var aud = _getAudio();
-      var sPadded = String(s).padStart(3, '0') + '.mp3';
-      if (state.mode === 'surah' && state.surahNum === s && aud && aud.src && aud.src.indexOf(sPadded) !== -1 && aud.duration) {
+      var sameStream = state.mode === 'surah' && state.surahNum === s && prevReciter === state.reciterId && aud && aud.src && aud.src !== window.location.href && aud.duration;
+      if (sameStream) {
         state.ayahNum = targetAyah;
         aud.currentTime = seekFrac * aud.duration;
         if (aud.paused) {
@@ -2388,11 +2452,21 @@ var NoorAudioManager = (function() {
   }
 
   function playSurah(s, reciterId, seekFrac) {
+    if (reciterId) state.reciterId = reciterId;
+    _barDismissed = false;
+    if (!isSurahAvailableForReciter(state.reciterId, s)) {
+      state.isPlaying = false;
+      state.isLoading = false;
+      _syncUI();
+      if (typeof showToast === 'function') {
+        showToast('This surah is not yet available for this reciter. Choose another surah or a 114-surah reciter.', 'info');
+      }
+      return;
+    }
     _requestId++;
     state.mode = 'surah';
     state.surahNum = s;
     state.ayahNum = 1;
-    if (reciterId) state.reciterId = reciterId;
     _candidateUrls = _buildCandidates(s, 1, state.reciterId, 'surah');
     _attemptAt(0, _requestId, true, seekFrac || 0);
   }
@@ -2400,10 +2474,22 @@ var NoorAudioManager = (function() {
   function togglePlay() {
     var a = _getAudio();
     if (!a) return;
+    _barDismissed = false;
+    if (state.isLoading) {
+      _requestId++;
+      _clearAttemptHandlers();
+      a.pause();
+      state.isPlaying = false;
+      state.isLoading = false;
+      _syncPlaybackState();
+      _syncUI();
+      return;
+    }
     if (state.isPlaying || !a.paused) {
       a.pause();
       state.isPlaying = false;
       state.isLoading = false;
+      _syncPlaybackState();
       _syncUI();
       return;
     }
@@ -2419,10 +2505,12 @@ var NoorAudioManager = (function() {
       p.then(function() {
         state.isLoading = false;
         state.isPlaying = true;
+        _syncPlaybackState();
         _syncUI();
       }).catch(function(err) {
         state.isLoading = false;
         state.isPlaying = false;
+        _syncPlaybackState();
         _syncUI();
         if (err && err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
           if (_urlIndex + 1 < _candidateUrls.length) {
@@ -2440,7 +2528,17 @@ var NoorAudioManager = (function() {
     if (a) a.pause();
     state.isPlaying = false;
     state.isLoading = false;
+    _syncPlaybackState();
     _syncUI();
+  }
+
+  function dismissBar() {
+    _barDismissed = true;
+    pause();
+    if (typeof document !== 'undefined') {
+      var abar = document.getElementById('abar');
+      if (abar) abar.classList.remove('show');
+    }
   }
 
   function stop() {
@@ -2454,13 +2552,15 @@ var NoorAudioManager = (function() {
     state.isPlaying = false;
     state.isLoading = false;
     state.currentTime = 0;
+    _syncPlaybackState();
     _updateProgress();
     _syncUI();
   }
 
   function next() {
     var maxV = getSurahAyahCount(state.surahNum) || 999;
-    if (state.mode === 'ayah') {
+    var hasReaderList = typeof document !== 'undefined' && !!document.getElementById('alist');
+    if (state.mode === 'ayah' || (hasReaderList && state.ayahNum < maxV)) {
       if (state.ayahNum < maxV) {
         playAyah(state.surahNum, state.ayahNum + 1, state.reciterId);
       } else if (state.surahNum < 114) {
@@ -2479,14 +2579,23 @@ var NoorAudioManager = (function() {
       }
     } else {
       var surahSel = typeof document !== 'undefined' ? document.getElementById('surahSel') : null;
-      if (surahSel && surahSel.selectedIndex < surahSel.options.length - 1) {
+      if (surahSel && surahSel.options && surahSel.selectedIndex < surahSel.options.length - 1) {
         surahSel.selectedIndex++;
         playSurah(parseInt(surahSel.value, 10), state.reciterId);
       } else {
         var avail = getReciterAvailableSurahs(state.reciterId);
         var idx = avail.findIndex(function(x) { return x.n === state.surahNum; });
         if (idx !== -1 && idx + 1 < avail.length) {
-          playSurah(avail[idx + 1].n, state.reciterId);
+          var nextSurah = avail[idx + 1].n;
+          if (hasReaderList && typeof window !== 'undefined' && typeof window.openS === 'function') {
+            window.openS(nextSurah).then(function() {
+              playSurah(nextSurah, state.reciterId);
+            }).catch(function() {
+              playSurah(nextSurah, state.reciterId);
+            });
+          } else {
+            playSurah(nextSurah, state.reciterId);
+          }
         } else {
           state.isPlaying = false;
           _syncUI();
@@ -2496,20 +2605,30 @@ var NoorAudioManager = (function() {
   }
 
   function prev() {
-    if (state.mode === 'ayah') {
+    var hasReaderList = typeof document !== 'undefined' && !!document.getElementById('alist');
+    if (state.mode === 'ayah' || (hasReaderList && state.ayahNum > 1)) {
       if (state.ayahNum > 1) {
         playAyah(state.surahNum, state.ayahNum - 1, state.reciterId);
       }
     } else {
       var surahSel = typeof document !== 'undefined' ? document.getElementById('surahSel') : null;
-      if (surahSel && surahSel.selectedIndex > 0) {
+      if (surahSel && surahSel.options && surahSel.selectedIndex > 0) {
         surahSel.selectedIndex--;
         playSurah(parseInt(surahSel.value, 10), state.reciterId);
       } else {
         var avail = getReciterAvailableSurahs(state.reciterId);
         var idx = avail.findIndex(function(x) { return x.n === state.surahNum; });
         if (idx > 0) {
-          playSurah(avail[idx - 1].n, state.reciterId);
+          var prevSurah = avail[idx - 1].n;
+          if (hasReaderList && typeof window !== 'undefined' && typeof window.openS === 'function') {
+            window.openS(prevSurah).then(function() {
+              playSurah(prevSurah, state.reciterId);
+            }).catch(function() {
+              playSurah(prevSurah, state.reciterId);
+            });
+          } else {
+            playSurah(prevSurah, state.reciterId);
+          }
         }
       }
     }
@@ -2585,15 +2704,39 @@ var NoorAudioManager = (function() {
     return state.isMuted;
   }
 
+  function _bindSeekDrag(slider) {
+    if (!slider || slider.dataset.dragBound) return;
+    slider.dataset.dragBound = '1';
+    var start = function() {
+      slider.dataset.dragging = '1';
+      state.isSeeking = true;
+    };
+    var end = function() {
+      delete slider.dataset.dragging;
+      state.isSeeking = false;
+    };
+    slider.addEventListener('mousedown', start);
+    slider.addEventListener('touchstart', start, { passive: true });
+    slider.addEventListener('mouseup', end);
+    slider.addEventListener('touchend', end);
+    slider.addEventListener('change', end);
+    slider.addEventListener('input', function() {
+      var pct = Math.max(0, Math.min(100, parseFloat(slider.value) || 0));
+      slider.style.setProperty('--val', pct + '%');
+    });
+  }
+
   function init() {
     _getAudio();
     _syncButtons();
     if (_initialized || typeof document === 'undefined') return;
     _initialized = true;
 
-    // Clickable progress bar track (.pb)
-    document.querySelectorAll('.abar .pb').forEach(function(pb) {
-      pb.addEventListener('click', function(e) {
+    // Clickable progress bar track (.prog wrapper around .pb)
+    document.querySelectorAll('.abar .prog').forEach(function(progEl) {
+      if (!progEl.querySelector('.pb')) return;
+      progEl.addEventListener('click', function(e) {
+        var pb = progEl.querySelector('.pb') || progEl;
         var rect = pb.getBoundingClientRect();
         if (rect.width > 0) {
           seekFraction((e.clientX - rect.left) / rect.width);
@@ -2601,10 +2744,14 @@ var NoorAudioManager = (function() {
       });
     });
 
+    ['seekSlider', 'playerSeekSlider'].forEach(function(id) {
+      _bindSeekDrag(document.getElementById(id));
+    });
+
     // Global audio keyboard shortcuts when focus is outside interactive controls
     document.addEventListener('keydown', function(e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.target && e.target.closest && e.target.closest('input, textarea, select, button, a, [contenteditable="true"]')) return;
+      if (e.target && e.target.closest && e.target.closest('input, textarea, select, button, a, [role="button"], [contenteditable="true"]')) return;
       var a = _audio || document.getElementById('aud');
       if (!a || !a.src || a.src === window.location.href) return;
       if (e.code === 'Space') {
@@ -2625,10 +2772,12 @@ var NoorAudioManager = (function() {
   return {
     state: state,
     stageSurah: stageSurah,
+    syncContext: syncContext,
     playAyah: playAyah,
     playSurah: playSurah,
     togglePlay: togglePlay,
     pause: pause,
+    dismissBar: dismissBar,
     stop: stop,
     next: next,
     prev: prev,
@@ -2673,13 +2822,16 @@ function updateMediaSession(surahTitle, ayahNum, reciterName) {
           { src: '/assets/images/icon-512.png', sizes: '512x512', type: 'image/png' }
         ]
       });
-      navigator.mediaSession.setActionHandler('play', function() { if (typeof window.togPlay === 'function') window.togPlay(); else NoorAudioManager.togglePlay(); });
-      navigator.mediaSession.setActionHandler('pause', function() { if (typeof window.togPlay === 'function') window.togPlay(); else NoorAudioManager.togglePlay(); });
+      navigator.mediaSession.setActionHandler('play', function() {
+        if (!NoorAudioManager.state.isPlaying) {
+          if (typeof window.togPlay === 'function') window.togPlay(); else NoorAudioManager.togglePlay();
+        }
+      });
+      navigator.mediaSession.setActionHandler('pause', function() { NoorAudioManager.pause(); });
       navigator.mediaSession.setActionHandler('previoustrack', function() { if (typeof window.prevA === 'function') window.prevA(); else NoorAudioManager.prev(); });
       navigator.mediaSession.setActionHandler('nexttrack', function() { if (typeof window.nextA === 'function') window.nextA(); else NoorAudioManager.next(); });
       navigator.mediaSession.setActionHandler('seekto', function(details) {
-        var aud = document.getElementById('aud');
-        if (aud && details.seekTime) aud.currentTime = details.seekTime;
+        if (details && typeof details.seekTime === 'number') NoorAudioManager.seekSeconds(details.seekTime);
       });
     } catch (e) {
       console.warn('MediaSession metadata setup failed:', e);
@@ -2866,12 +3018,11 @@ function togPlay() {
 
 function stopSurah() {
   NoorAudioManager.stop();
-  closeAudio();
+  NoorAudioManager.dismissBar();
 }
 
 function closeAudio() {
-  var abar = document.getElementById('abar'); if (abar) abar.classList.remove('show');
-  NoorAudioManager.pause();
+  NoorAudioManager.dismissBar();
 }
 
 // updP — progress update for reciters.html seek bar
