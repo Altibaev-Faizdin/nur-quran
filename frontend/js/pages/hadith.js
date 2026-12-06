@@ -116,7 +116,13 @@ async function fetchHadithCollection(col) {
 
     const collection = { ar: arData.hadiths, enMap };
     if (window.NoorDB && window.NoorDB.saveHadiths) {
-      window.NoorDB.saveHadiths(col, { ar: arData.hadiths, enArray: enData.hadiths });
+      const ok = await window.NoorDB.saveHadiths(col, {
+        ar: arData.hadiths,
+        enArray: enData.hadiths,
+      });
+      if (!ok && window.NoorDB.wasQuotaExceeded && window.NoorDB.wasQuotaExceeded()) {
+        window.showToast?.('Storage quota full — hadith loaded in memory only.', 'warning', 4500);
+      }
     }
 
     apiCache[col] = collection;

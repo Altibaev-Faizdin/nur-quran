@@ -134,7 +134,7 @@ async function fetchSurahData(surahNum, lang) {
       const d = await res.json();
       if (d && (d.code === 200 || d.data)) {
         if (window.NoorDB && window.NoorDB.saveSurah) {
-          window.NoorDB.saveSurah(surahNum, lang, d);
+          await window.NoorDB.saveSurah(surahNum, lang, d);
         }
         return d;
       }
@@ -150,7 +150,7 @@ async function fetchSurahData(surahNum, lang) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const d = await res.json();
     if (window.NoorDB && window.NoorDB.saveSurah) {
-      window.NoorDB.saveSurah(surahNum, lang, d);
+      await window.NoorDB.saveSurah(surahNum, lang, d);
     }
     return d;
   } catch (e) {
@@ -166,8 +166,12 @@ async function fetchSurahData(surahNum, lang) {
     console.warn('Fallback to basic uthmani text for surah ' + surahNum, e);
     const singleUrl = `https://api.alquran.cloud/v1/surah/${surahNum}`;
     const res = await fetch(singleUrl);
+    if (!res.ok) throw new Error('HTTP ' + res.status, { cause: e });
     const d = await res.json();
-    return {
+    if (!d || !d.data || !Array.isArray(d.data.ayahs)) {
+      throw new Error('Invalid fallback surah response', { cause: e });
+    }
+    const shaped = {
       code: 200,
       data: [
         { edition: { identifier: 'quran-uthmani' }, ayahs: d.data.ayahs },
@@ -175,6 +179,10 @@ async function fetchSurahData(surahNum, lang) {
         { edition: { identifier: 'en.transliteration' }, ayahs: d.data.ayahs.map(a => ({ numberInSurah: a.numberInSurah, text: '' })) }
       ]
     };
+    if (window.NoorDB && window.NoorDB.saveSurah) {
+      await window.NoorDB.saveSurah(surahNum, lang, shaped);
+    }
+    return shaped;
   }
 }
 

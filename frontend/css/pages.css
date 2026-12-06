@@ -298,6 +298,15 @@
   border-radius: 0 8px 8px 0;
   margin: 12px 0;
 }
+.legal-section code {
+  background: rgba(212, 160, 23, 0.14);
+  border: 1px solid rgba(212, 160, 23, 0.25);
+  color: var(--goldL);
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 0.86em;
+  word-break: break-word;
+}
 
 /* ── QURAN PAGE CONTROLS ── */
 .offline-controls {

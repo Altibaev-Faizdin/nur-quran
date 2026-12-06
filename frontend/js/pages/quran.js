@@ -102,28 +102,36 @@ function filterS(q) {
 }
 window.filterS = filterS;
 
-async function initOfflineControls() {
+async function refreshOfflineBadge() {
   if (!window.NoorDB) return;
   const badge = document.getElementById('offlineBadge');
-  const btn = document.getElementById('offlineQuranBtn');
+  if (!badge) return;
   const count = await window.NoorDB.getCachedSurahCount(CLANG || 'en');
-  if (badge) {
-    badge.classList.remove('ready');
-    if (count >= 114) {
-      badge.textContent = '✓ 114/114 Ready';
-      badge.classList.add('ready');
-    } else if (count > 0) {
-      badge.textContent = `${count}/114 Cached`;
-    } else {
-      badge.textContent = 'Not Downloaded';
-    }
+  badge.classList.remove('ready');
+  if (count >= 114) {
+    badge.textContent = '✓ 114/114 Ready';
+    badge.classList.add('ready');
+  } else if (count > 0) {
+    badge.textContent = `${count}/114 Cached`;
+  } else {
+    badge.textContent = 'Not Downloaded';
   }
-  if (btn) btn.addEventListener('click', downloadFullQuranOffline);
+}
+
+async function initOfflineControls() {
+  if (!window.NoorDB) return;
+  await refreshOfflineBadge();
+  const btn = document.getElementById('offlineQuranBtn');
+  if (btn && !btn.dataset.offlineBound) {
+    btn.dataset.offlineBound = '1';
+    btn.addEventListener('click', downloadFullQuranOffline);
+  }
 }
 
 async function downloadFullQuranOffline() {
   if (_isDownloading || !window.NoorDB) return;
-  const count = await window.NoorDB.getCachedSurahCount(CLANG || 'en');
+  const lang = CLANG || 'en';
+  const count = await window.NoorDB.getCachedSurahCount(lang);
   if (count >= 114) {
     window.showToast?.('All 114 Surahs are already saved for offline reading! ✨', 'info');
     return;
@@ -137,32 +145,55 @@ async function downloadFullQuranOffline() {
   wrap?.classList.remove('hidden');
 
   let done = 0;
-  const lang = CLANG || 'en';
+  let saved = 0;
+  let failed = 0;
+  let quotaExceeded = false;
   window.showToast?.('Starting offline Quran download... 📥', 'info');
 
   for (let n = 1; n <= 114; n++) {
     try {
-      await window.fetchSurahData(n, lang);
+      const res = await window.fetchSurahData(n, lang);
+      if (window.NoorDB.wasQuotaExceeded && window.NoorDB.wasQuotaExceeded()) {
+        quotaExceeded = true;
+        failed++;
+        break;
+      }
+      if (res && res.data && Array.isArray(res.data) && res.data[0]?.ayahs?.length) {
+        saved++;
+      } else {
+        failed++;
+      }
     } catch (e) {
       console.warn(`Failed to cache surah ${n}:`, e);
+      failed++;
     }
     done++;
     const pct = Math.round((done / 114) * 100);
     if (bar) bar.style.width = pct + '%';
-    if (lbl) lbl.textContent = `Downloading Quran: ${done}/114 surahs (${pct}%)`;
-    if (badge) badge.textContent = `${done}/114`;
+    if (lbl) lbl.textContent = `Downloading Quran: ${done}/114 (${saved} saved, ${pct}%)`;
+    if (badge) badge.textContent = `${saved}/114`;
   }
 
   _isDownloading = false;
-  if (lbl) lbl.textContent = '✓ Full Quran downloaded successfully!';
-  if (badge) {
-    badge.textContent = '✓ 114/114 Ready';
-    badge.classList.add('ready');
+  await refreshOfflineBadge();
+
+  if (quotaExceeded) {
+    if (lbl) lbl.textContent = '⚠ Device storage quota reached. Clear browser space to finish.';
+    window.showToast?.('Device storage full (QuotaExceeded). Free up space and retry.', 'error', 6000);
+  } else if (failed > 0 && saved === 0) {
+    if (lbl) lbl.textContent = '⚠ Download failed — check your internet connection.';
+    window.showToast?.('Offline download failed. Please check your internet connection.', 'error', 5000);
+  } else if (failed > 0) {
+    if (lbl) lbl.textContent = `⚠ Saved ${saved}/114 surahs (${failed} failed). Tap to resume later.`;
+    window.showToast?.(`Partially downloaded: ${saved}/114 saved, ${failed} failed.`, 'warning', 5000);
+  } else {
+    if (lbl) lbl.textContent = '✓ Full Quran downloaded successfully!';
+    window.showToast?.('Full Quran is ready for offline reading! 🌙', 'success', 5000);
   }
-  window.showToast?.('Full Quran is ready for offline reading! 🌙', 'success', 5000);
+
   setTimeout(() => {
     wrap?.classList.add('hidden');
-  }, 4000);
+  }, 4500);
 }
 
 async function openS(n) {
@@ -408,6 +439,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.addEventListener('langChange', (e) => {
     CLANG = e.detail;
+    refreshOfflineBadge();
     if (CUR) openS(CUR.n);
   });
 });

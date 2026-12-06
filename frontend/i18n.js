@@ -139,7 +139,7 @@ const i18n = {
     terms_sec4_title: '🔐 4. Аккаунты и безопасность',
     terms_sec4_p1: 'Если вы создаете аккаунт для синхронизации закладок, вы несете ответственность за сохранность своих учетных данных. Мы не запрашиваем персональные данные и рекомендуем использовать надежные пароли.',
     terms_sec5_title: '⚖️ 5. Отказ от ответственности',
-    terms_sec5_p1: 'Сервис Noor Al-Quran предоставляется по принципу "как есть" без каких-либо гарантий. Мы стремимся к максимальной доступности и устойчивости офлайн-режима, но не можем гарантировать непрерывную связь во всех мировых сетях.'
+    terms_sec5_p1: 'Сервис Noor Al-Quran предоставляется по принципу "как есть" без каких-либо гарантий. Мы стремимся к стабильной доступности, резервному переключению аудиопотоков и офлайн-чтению загруженных текстов, но не можем гарантировать бесперебойную работу сторонних CDN во всех сетях.'
   },
 
   en: {
@@ -282,7 +282,7 @@ const i18n = {
     terms_sec4_title: '🔐 4. Accounts & Security',
     terms_sec4_p1: 'If you create an optional account for bookmark synchronization, you are responsible for maintaining the confidentiality of your login credentials. We do not demand personal identity verification and recommend using unique, strong passwords.',
     terms_sec5_title: '⚖️ 5. Disclaimer & Limitation of Liability',
-    terms_sec5_p1: 'Noor Al-Quran is provided on an "as-is" and "as-available" basis without warranties of any kind. We strive for 100% uptime, resilient audio cascades, and complete offline capability, but cannot guarantee uninterrupted connectivity across all global networks.'
+    terms_sec5_p1: 'Noor Al-Quran is provided on an "as-is" and "as-available" basis without warranties of any kind. We strive for reliable uptime, multi-CDN audio fallback for complete recitations, and offline capability for downloaded Quran and Hadith texts, though we cannot guarantee uninterrupted third-party CDN availability across all global networks.'
   },
 
   uz: {
@@ -425,7 +425,7 @@ const i18n = {
     terms_sec4_title: '🔐 4. Hisoblar va xavfsizlik',
     terms_sec4_p1: 'Agar siz xatcho\'plarni sinxronlashtirish uchun hisob yaratsangiz, ma\'lumotlaringiz maxfiyligi uchun o\'zingiz mas\'ulsiz. Biz shaxsni tasdiqlovchi ma\'lumotlarni talab qilmaymiz va kuchli parollardan foydalanishni tavsiya qilamiz.',
     terms_sec5_title: '⚖️ 5. Mas\'uliyatni cheklash',
-    terms_sec5_p1: 'Noor Al-Quran xizmati "boricha" taqdim etiladi. Biz doimiy ishlash va oflayn imkoniyatni ta\'minlashga harakat qilamiz, ammo barcha tarmoqlarda uzluksiz ulanishni kafolatlay olmaymiz.'
+    terms_sec5_p1: 'Noor Al-Quran xizmati "boricha" taqdim etiladi. Biz barqaror ishlash, zaxira audio serverlar va yuklab olingan Qur\'on hamda Hadis matnlari uchun oflayn imkoniyatni ta\'minlashga harakat qilamiz, ammo barcha tarmoqlarda tashqi CDN xizmatlarining uzluksiz ishlashini kafolatlay olmaymiz.'
   }
 };
 
