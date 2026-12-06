@@ -27,6 +27,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
+    if (u.length > 150 || p.length > 128) {
+      if (errDiv) {
+        errDiv.textContent = 'Invalid username or password length.';
+        errDiv.classList.add('show');
+      }
+      return;
+    }
+
     if (btn) {
       btn.disabled = true;
       btn.textContent = '⏳ Signing in...';

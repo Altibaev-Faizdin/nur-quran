@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link id="noorFonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@500;700&family=Lato:wght@300;400;700&family=Scheherazade+New:wght@400;700&display=swap" media="print">
-  <link rel="stylesheet" href="../shared.css?v=ead49ea1">
-  <link rel="stylesheet" href="../css/pages.css?v=42ffd8db">
+  <link rel="stylesheet" href="../shared.css?v=53179461">
+  <link rel="stylesheet" href="../css/pages.css?v=623f574a">
 </head>
 <body class="page-reciter">
   <div class="cur" id="cur"></div><div class="cur-t" id="cur-t"></div>
@@ -63,13 +63,13 @@
   <main id="main-content" class="wrap wrap-pt0">
     <!-- HERO -->
     <div class="reciter-hero fi">
-      <img class="reciter-photo" id="reciterPhoto" src="../assets/images/reciters/mishary_alafasy.webp?v=2" alt="Mishary Alafasy" width="180" height="180">
+      <img class="reciter-photo" id="reciterPhoto" src="../assets/images/logo.svg" alt="Reciter portrait" width="180" height="180">
       <h1 class="reciter-name" id="reciterName">Reciter</h1>
-      <div class="reciter-ar" id="reciterAr">القارئ</div>
+      <div class="reciter-ar" id="reciterAr" lang="ar" dir="rtl">القارئ</div>
       <div class="reciter-info">
-        <div class="info-item"><div class="info-label">Style</div><div class="info-value" id="infoStyle">Murattal</div></div>
-        <div class="info-item"><div class="info-label">Country</div><div class="info-value" id="infoCountry">—</div></div>
-        <div class="info-item"><div class="info-label">Surahs</div><div class="info-value" id="infoSurahs">114</div></div>
+        <div class="info-item"><div class="info-label" data-i18n="reciter_style">Style</div><div class="info-value" id="infoStyle">Murattal</div></div>
+        <div class="info-item"><div class="info-label" data-i18n="reciter_country">Country</div><div class="info-value" id="infoCountry">—</div></div>
+        <div class="info-item"><div class="info-label" data-i18n="reciter_surahs">Surahs</div><div class="info-value" id="infoSurahs">114</div></div>
       </div>
     </div>
 
@@ -80,17 +80,17 @@
 
     <section class="sec sec-pt0">
       <div class="sh fi">
-        <div class="stag">اختر سورة</div>
-        <h2 class="st">Select <span>Surah</span> to Listen</h2>
+        <div class="stag" lang="ar" dir="rtl">اختر سورة</div>
+        <h2 class="st"><span data-i18n="reciter_select_p1">Select </span><span data-i18n="reciter_select_p2">Surah</span><span data-i18n="reciter_select_p3"> to Listen</span></h2>
         <div class="sl"></div>
       </div>
 
       <!-- PLAYER -->
       <div class="player-wrap fi" id="playerBox">
         <div class="rel-z1">
-          <div class="player-surah-hint">NOW PLAYING</div>
-          <div class="player-surah-name" id="playerSurahName">Select a Surah Below ↓</div>
-          <div class="player-surah-ar" id="playerSurahAr"></div>
+          <div class="player-surah-hint" data-i18n="player_now_playing">NOW PLAYING</div>
+          <div class="player-surah-name" id="playerSurahName" role="status" aria-live="polite" data-i18n="player_select_below">Select a Surah Below ↓</div>
+          <div class="player-surah-ar" id="playerSurahAr" lang="ar" dir="rtl"></div>
           <div class="player-ayah-info" id="playerAyahInfo"></div>
 
           <div class="play-btn-wrap">
@@ -115,16 +115,20 @@
           </div>
 
           <div class="ctrl-row mt-18">
-            <button type="button" id="stopPlayerBtn" class="ctrl-btn ctrl-stop">⏹ Stop</button>
-            <button type="button" id="closePlayerBtn" class="ctrl-btn ctrl-close">✕ Close Bar</button>
+            <button type="button" id="stopPlayerBtn" class="ctrl-btn ctrl-stop" data-i18n="player_stop">⏹ Stop</button>
+            <button type="button" id="closePlayerBtn" class="ctrl-btn ctrl-close" data-i18n="player_close">✕ Close Bar</button>
           </div>
         </div>
+      </div>
+
+      <div id="reopenPlayerWrap" class="reopen-player-wrap hidden">
+        <button type="button" id="reopenPlayerBtn" class="btn bp" data-i18n="player_open">🎵 Open Audio Player</button>
       </div>
 
       <!-- AYAH LIST -->
       <div class="ayah-panel fi">
         <div class="ayah-panel-header">
-          <span id="ayahPanelTitle">Verses will appear here</span>
+          <span id="ayahPanelTitle" data-i18n="player_verses_hint">Verses will appear here</span>
         </div>
         <div class="ayah-list-wrap" id="ayahList"></div>
       </div>
@@ -132,30 +136,10 @@
       <!-- SURAH GRID -->
       <div class="surahs-section fi">
         <label for="surahSearch" class="sr-only">Search surahs</label>
-        <input class="search-bar" id="surahSearch" type="search" placeholder="🔍 Search surah name…" aria-label="Search surahs">
+        <input class="search-bar" id="surahSearch" type="search" placeholder="🔍 Search surah name…" aria-label="Search surahs" data-i18n="reciter_search_ph">
         <div class="surahs-grid" id="surahGrid"></div>
       </div>
     </section>
-
-    <!-- BOTTOM BAR (hidden on desktop reciter page via shared.css) -->
-    <div class="abar" id="abar">
-      <div class="abar-row">
-        <div class="abar-left">
-          <div id="asn" class="abar-title">—</div>
-          <div class="abar-sub" id="reciterSubName">Reciter</div>
-        </div>
-        <div class="abar-controls">
-          <button type="button" id="plbtn" class="abar-play-btn" title="Play/Pause" aria-label="Play or pause">▶</button>
-          <button type="button" id="barStopBtn" class="abar-stop-btn" title="Stop" aria-label="Stop">⏹</button>
-          <button type="button" id="barCloseBtn" class="abar-close-btn" title="Close" aria-label="Close">✕</button>
-        </div>
-      </div>
-      <div class="abar-seek abar-seek-pad">
-        <span id="timeNow">0:00</span>
-        <input type="range" id="seekSlider" min="0" max="100" value="0" class="abar-seek-slider" aria-label="Seek">
-        <span id="timeDur">0:00</span>
-      </div>
-    </div>
 
     <audio id="aud"></audio>
   </main>
@@ -194,10 +178,10 @@
   </div>
   <div id="sheetOverlay" class="sheet-overlay" data-action="toggle-mobile-account"></div>
 
-  <script defer src="../idb-store.js?v=f3c88684"></script>
-  <script defer src="../shared.js?v=65896316"></script>
-  <script defer src="../js/pages/reciter.js?v=fecf27a1"></script>
-  <script defer src="../reciter-player.js?v=0306bb6c"></script>
-  <script defer src="../i18n.js?v=08602333"></script>
+  <script defer src="../idb-store.js?v=a42f2572"></script>
+  <script defer src="../shared.js?v=090526ee"></script>
+  <script defer src="../js/pages/reciter.js?v=84c83410"></script>
+  <script defer src="../reciter-player.js?v=5380f892"></script>
+  <script defer src="../i18n.js?v=2946b9c5"></script>
 </body>
 </html>

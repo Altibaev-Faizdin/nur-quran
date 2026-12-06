@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link id="noorFonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@500;700&family=Lato:wght@300;400;700&family=Scheherazade+New:wght@400;700&display=swap" media="print">
-  <link rel="stylesheet" href="../shared.css?v=ead49ea1">
-  <link rel="stylesheet" href="../css/pages.css?v=42ffd8db">
+  <link rel="stylesheet" href="../shared.css?v=53179461">
+  <link rel="stylesheet" href="../css/pages.css?v=623f574a">
 </head>
 <body>
   <div class="cur" id="cur"></div><div class="cur-t" id="cur-t"></div>
@@ -64,47 +64,68 @@
   <!-- CONTENT -->
   <main id="main-content" class="wrap">
     <div class="pg-hdr">
-      <h1 class="pg-t">My Bookmarks</h1>
-      <div class="pg-s">Saved verses and surahs <span data-username></span></div>
+      <h1 class="pg-t" data-i18n="bm_title">My Bookmarks</h1>
+      <div class="pg-s"><span data-i18n="bm_sub">Saved verses and surahs</span> <span data-username></span></div>
     </div>
 
     <div class="bm-container" id="bm-list">
-      <div class="rload">Loading bookmarks... 🌙</div>
+      <div class="rload" role="status" aria-live="polite" data-i18n="bm_loading">Loading bookmarks... 🌙</div>
     </div>
 
     <section class="account-panel" data-auth="in" aria-label="Account Security">
       <div class="account-card">
+        <div class="account-summary-row">
+          <div>
+            <h2 data-i18n="auth_profile_title">Account Profile</h2>
+            <p id="accountProfileMeta" class="mb-0"><span data-i18n="auth_signed_in_as">Signed in as </span><strong data-username>—</strong></p>
+          </div>
+          <button type="button" class="bm-btn" data-action="logout" data-i18n="auth_logout_btn">Log Out</button>
+        </div>
+      </div>
+
+      <div class="account-card">
         <h2 data-i18n="auth_change_pw_title">Change Password</h2>
-        <p>Update your password across all sessions.</p>
+        <p data-i18n="auth_pw_desc">Update your password across all sessions (8–128 characters, not common or numeric).</p>
         <form id="changePasswordForm" novalidate>
           <div class="account-grid">
             <div>
               <label for="oldPassword" class="sr-only">Current Password</label>
-              <input id="oldPassword" type="password" class="account-input" placeholder="Current password" autocomplete="current-password" required>
+              <input id="oldPassword" type="password" class="account-input" placeholder="Current password" data-i18n="auth_pw_old_ph" autocomplete="current-password" required maxlength="128">
             </div>
             <div>
               <label for="newPassword" class="sr-only">New Password</label>
-              <input id="newPassword" type="password" class="account-input" placeholder="New password (min 8 chars)" autocomplete="new-password" required minlength="8">
+              <input id="newPassword" type="password" class="account-input" placeholder="New password (8–128 chars)" data-i18n="auth_pw_new_ph" autocomplete="new-password" required minlength="8" maxlength="128">
             </div>
           </div>
-          <button type="submit" class="bm-btn">Update Password</button>
-          <div id="pwMsg" class="auth-error" role="status"></div>
+          <button type="submit" id="changePwBtn" class="bm-btn" data-i18n="auth_pw_btn">Update Password</button>
+          <div id="pwMsg" class="auth-error" role="status" aria-live="polite"></div>
         </form>
       </div>
 
       <div class="account-card account-card--danger">
         <h2 data-i18n="auth_delete_acct_title">Delete Account</h2>
-        <p>Permanently remove your cloud account and synced bookmarks. This action cannot be undone.</p>
+        <p data-i18n="auth_del_desc">Permanently remove your cloud account and synced bookmarks. This action cannot be undone.</p>
         <form id="deleteAccountForm" novalidate>
           <div class="account-grid">
             <div>
               <label for="deletePassword" class="sr-only">Confirm Password</label>
-              <input id="deletePassword" type="password" class="account-input" placeholder="Enter your password to confirm" autocomplete="current-password" required>
+              <input id="deletePassword" type="password" class="account-input" placeholder="Enter your password to confirm" data-i18n="auth_del_ph" autocomplete="current-password" required maxlength="128">
             </div>
           </div>
-          <button type="submit" class="btn-danger">Delete My Account</button>
-          <div id="deleteMsg" class="auth-error" role="alert"></div>
+          <button type="submit" id="deleteAcctBtn" class="btn-danger" data-i18n="auth_del_btn">Delete My Account</button>
+          <div id="deleteMsg" class="auth-error" role="alert" aria-live="polite"></div>
         </form>
+      </div>
+    </section>
+
+    <section class="account-panel" data-auth="out" aria-label="Account Access">
+      <div class="account-card">
+        <h2 data-i18n="auth_cloud_title">Cloud Account &amp; Security</h2>
+        <p data-i18n="auth_cloud_desc">Sign in or create an account to sync bookmarks across devices, change your password, or manage account erasure.</p>
+        <div class="account-actions-row">
+          <a href="../pages/login.html" class="btn bp" data-i18n="auth_login_btn">Login</a>
+          <a href="../pages/register.html" class="btn bo" data-i18n="auth_register_btn">Register</a>
+        </div>
       </div>
     </section>
   </main>
@@ -157,8 +178,8 @@
   </div>
   <div id="sheetOverlay" class="sheet-overlay" data-action="toggle-mobile-account"></div>
 
-  <script defer src="../shared.js?v=65896316"></script>
-  <script defer src="../js/pages/bookmarks.js?v=e1a1f838"></script>
-  <script defer src="../i18n.js?v=08602333"></script>
+  <script defer src="../shared.js?v=090526ee"></script>
+  <script defer src="../js/pages/bookmarks.js?v=4827e1aa"></script>
+  <script defer src="../i18n.js?v=2946b9c5"></script>
 </body>
 </html>

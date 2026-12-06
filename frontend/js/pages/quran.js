@@ -33,7 +33,8 @@ function createSurahNode(s) {
   if (s.v) {
     const sv = document.createElement('div');
     sv.className = 'sv';
-    sv.textContent = `${s.v} verses`;
+    const verseLabel = typeof window.t === 'function' ? window.t('surah_verses', 'verses') : 'verses';
+    sv.textContent = `${s.v} ${verseLabel}`;
     info.appendChild(sv);
   }
   item.append(num, info);
@@ -102,28 +103,40 @@ function filterS(q) {
 }
 window.filterS = filterS;
 
-async function initOfflineControls() {
+async function refreshOfflineBadge() {
   if (!window.NoorDB) return;
   const badge = document.getElementById('offlineBadge');
-  const btn = document.getElementById('offlineQuranBtn');
+  if (!badge) return;
   const count = await window.NoorDB.getCachedSurahCount(CLANG || 'en');
-  if (badge) {
-    badge.classList.remove('ready');
-    if (count >= 114) {
-      badge.textContent = '✓ 114/114 Ready';
-      badge.classList.add('ready');
-    } else if (count > 0) {
-      badge.textContent = `${count}/114 Cached`;
-    } else {
-      badge.textContent = 'Not Downloaded';
-    }
+  badge.classList.remove('ready');
+  if (count >= 114) {
+    badge.textContent =
+      typeof window.t === 'function'
+        ? window.t('offline_status_ready', '✓ 114/114 Ready')
+        : '✓ 114/114 Ready';
+    badge.classList.add('ready');
+  } else if (count > 0) {
+    badge.textContent = `${count}/114 Cached`;
+  } else {
+    badge.textContent =
+      typeof window.t === 'function' ? window.t('offline_status_none', 'Not Downloaded') : 'Not Downloaded';
   }
-  if (btn) btn.addEventListener('click', downloadFullQuranOffline);
+}
+
+async function initOfflineControls() {
+  if (!window.NoorDB) return;
+  await refreshOfflineBadge();
+  const btn = document.getElementById('offlineQuranBtn');
+  if (btn && !btn.dataset.offlineBound) {
+    btn.dataset.offlineBound = '1';
+    btn.addEventListener('click', downloadFullQuranOffline);
+  }
 }
 
 async function downloadFullQuranOffline() {
   if (_isDownloading || !window.NoorDB) return;
-  const count = await window.NoorDB.getCachedSurahCount(CLANG || 'en');
+  const lang = CLANG || 'en';
+  const count = await window.NoorDB.getCachedSurahCount(lang);
   if (count >= 114) {
     window.showToast?.('All 114 Surahs are already saved for offline reading! ✨', 'info');
     return;
@@ -137,32 +150,55 @@ async function downloadFullQuranOffline() {
   wrap?.classList.remove('hidden');
 
   let done = 0;
-  const lang = CLANG || 'en';
+  let saved = 0;
+  let failed = 0;
+  let quotaExceeded = false;
   window.showToast?.('Starting offline Quran download... 📥', 'info');
 
   for (let n = 1; n <= 114; n++) {
     try {
-      await window.fetchSurahData(n, lang);
+      const res = await window.fetchSurahData(n, lang);
+      if (window.NoorDB.wasQuotaExceeded && window.NoorDB.wasQuotaExceeded()) {
+        quotaExceeded = true;
+        failed++;
+        break;
+      }
+      if (res && res.data && Array.isArray(res.data) && res.data[0]?.ayahs?.length) {
+        saved++;
+      } else {
+        failed++;
+      }
     } catch (e) {
       console.warn(`Failed to cache surah ${n}:`, e);
+      failed++;
     }
     done++;
     const pct = Math.round((done / 114) * 100);
     if (bar) bar.style.width = pct + '%';
-    if (lbl) lbl.textContent = `Downloading Quran: ${done}/114 surahs (${pct}%)`;
-    if (badge) badge.textContent = `${done}/114`;
+    if (lbl) lbl.textContent = `Downloading Quran: ${done}/114 (${saved} saved, ${pct}%)`;
+    if (badge) badge.textContent = `${saved}/114`;
   }
 
   _isDownloading = false;
-  if (lbl) lbl.textContent = '✓ Full Quran downloaded successfully!';
-  if (badge) {
-    badge.textContent = '✓ 114/114 Ready';
-    badge.classList.add('ready');
+  await refreshOfflineBadge();
+
+  if (quotaExceeded) {
+    if (lbl) lbl.textContent = '⚠ Device storage quota reached. Clear browser space to finish.';
+    window.showToast?.('Device storage full (QuotaExceeded). Free up space and retry.', 'error', 6000);
+  } else if (failed > 0 && saved === 0) {
+    if (lbl) lbl.textContent = '⚠ Download failed — check your internet connection.';
+    window.showToast?.('Offline download failed. Please check your internet connection.', 'error', 5000);
+  } else if (failed > 0) {
+    if (lbl) lbl.textContent = `⚠ Saved ${saved}/114 surahs (${failed} failed). Tap to resume later.`;
+    window.showToast?.(`Partially downloaded: ${saved}/114 saved, ${failed} failed.`, 'warning', 5000);
+  } else {
+    if (lbl) lbl.textContent = '✓ Full Quran downloaded successfully!';
+    window.showToast?.('Full Quran is ready for offline reading! 🌙', 'success', 5000);
   }
-  window.showToast?.('Full Quran is ready for offline reading! 🌙', 'success', 5000);
+
   setTimeout(() => {
     wrap?.classList.add('hidden');
-  }, 4000);
+  }, 4500);
 }
 
 async function openS(n) {
@@ -174,8 +210,20 @@ async function openS(n) {
   setTxt('ren', s.en);
   document.getElementById('rbis')?.classList.toggle('hidden', n === 1 || n === 9);
   document.getElementById('reader')?.classList.add('open');
-  document.getElementById('abar')?.classList.add('show');
-  setTxt('asn', `${s.ar} — ${s.en}`);
+
+  const isAudioBusy = !!(
+    window.NoorAudioManager?.state.isPlaying || window.NoorAudioManager?.state.isLoading
+  );
+  const selRec =
+    document.getElementById('quranReciterSel')?.value ||
+    localStorage.getItem('nq_quran_reciter') ||
+    'mishary_alafasy';
+  if (!isAudioBusy && window.NoorAudioManager && typeof window.NoorAudioManager.syncContext === 'function') {
+    window.NoorAudioManager.syncContext(n, 1, selRec);
+  } else if (!isAudioBusy) {
+    document.getElementById('abar')?.classList.add('show');
+    setTxt('asn', `${s.ar} — ${s.en}`);
+  }
 
   const alist = document.getElementById('alist');
   if (alist) alist.innerHTML = window.getAyahSkeletons(6);
@@ -188,19 +236,20 @@ async function openS(n) {
     const ar = d.data[0].ayahs;
     const tr = (d.data[1] && d.data[1].ayahs) || [];
     const translit = (d.data[2] && d.data[2].ayahs) || [];
-    const bismillahRegex =
-      /^بِسْمِ\s*[ٱا]للَّ?[-ـ\u0640]*[ٰ\u0670]?هِ\s*[ٱا]لرَّحْمَ?[-ـ\u0640]*[ٰ\u0670]?نِ\s*[ٱا]لرَّحِيمِ\s*/u;
 
     if (!alist) return;
     alist.innerHTML = '';
 
     ar.forEach((a, i) => {
-      const trText = (tr[i] && tr[i].text) || '';
-      const translitText = (translit[i] && translit[i].text) || '';
-      let arText = a.text || '';
-      if (n !== 1 && a.numberInSurah === 1) {
-        arText = arText.replace(bismillahRegex, '');
-      }
+      const trText = window.cleanQuranText
+        ? window.cleanQuranText((tr[i] && tr[i].text) || '')
+        : (tr[i] && tr[i].text) || '';
+      const translitText = window.cleanQuranText
+        ? window.cleanQuranText((translit[i] && translit[i].text) || '')
+        : (translit[i] && translit[i].text) || '';
+      const arText = window.stripLeadingBasmala
+        ? window.stripLeadingBasmala(a.text || '', n, a.numberInSurah)
+        : a.text || '';
 
       const card = document.createElement('div');
       card.className = 'ac';
@@ -249,6 +298,8 @@ async function openS(n) {
 
       const dAr = document.createElement('div');
       dAr.className = 'aarb';
+      dAr.lang = 'ar';
+      dAr.dir = 'rtl';
       dAr.textContent = arText;
       card.append(top, dAr);
       if (trText) {
@@ -302,7 +353,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const savedReciter = localStorage.getItem('nq_quran_reciter') || 'mishary_alafasy';
   const recSel = document.getElementById('quranReciterSel');
   if (recSel) {
+    if (Array.isArray(window.RECITERS) && window.RECITERS.length) {
+      recSel.innerHTML = '';
+      window.RECITERS.forEach((r) => recSel.add(new Option(r.en, r.id)));
+    }
     recSel.value = savedReciter;
+    if (window.NoorAudioManager && typeof window.NoorAudioManager.syncContext === 'function') {
+      window.NoorAudioManager.syncContext(CUR ? CUR.n : 1, 1, recSel.value);
+      if (!CUR) document.getElementById('abar')?.classList.remove('show');
+    }
     recSel.addEventListener('change', function () {
       localStorage.setItem('nq_quran_reciter', this.value);
       if (window.NoorAudioManager?.state.isPlaying) {
@@ -311,6 +370,14 @@ document.addEventListener('DOMContentLoaded', () => {
           window.NoorAudioManager.state.ayahNum,
           this.value
         );
+      } else if (window.NoorAudioManager && typeof window.NoorAudioManager.syncContext === 'function') {
+        const wasBarOpen = document.getElementById('abar')?.classList.contains('show');
+        window.NoorAudioManager.syncContext(
+          CUR ? CUR.n : window.NoorAudioManager.state.surahNum,
+          1,
+          this.value
+        );
+        if (!wasBarOpen) document.getElementById('abar')?.classList.remove('show');
       }
     });
   }
@@ -359,13 +426,9 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('speedBtn')?.addEventListener('click', () => window.cycleAudioSpeed?.());
   document.getElementById('loopBtn')?.addEventListener('click', () => window.cycleAudioLoop?.());
   document.getElementById('closeAudioBtn')?.addEventListener('click', () => {
-    document.getElementById('abar')?.classList.remove('show');
-    window.NoorAudioManager.pause();
+    window.NoorAudioManager?.dismissBar?.();
     document.querySelectorAll('.ac.playing').forEach((el) => el.classList.remove('playing'));
   });
-
-  const aud = document.getElementById('aud');
-  aud?.addEventListener('ended', () => window.NoorAudioManager.next());
 
   const params = new URLSearchParams(window.location.search);
   const surahParam = params.get('surah');
@@ -383,6 +446,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.addEventListener('langChange', (e) => {
     CLANG = e.detail;
+    filterS(document.getElementById('srch')?.value || '');
+    refreshOfflineBadge();
     if (CUR) openS(CUR.n);
   });
 });

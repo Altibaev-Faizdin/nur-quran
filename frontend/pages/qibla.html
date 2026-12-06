@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link id="noorFonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@500;700&family=Lato:wght@300;400;700&family=Scheherazade+New:wght@400;700&display=swap" media="print">
-  <link rel="stylesheet" href="../shared.css?v=ead49ea1">
-  <link rel="stylesheet" href="../css/pages.css?v=42ffd8db">
+  <link rel="stylesheet" href="../shared.css?v=53179461">
+  <link rel="stylesheet" href="../css/pages.css?v=623f574a">
 </head>
 <body class="page-qibla">
   <div class="cur" id="cur"></div><div class="cur-t" id="cur-t"></div>
@@ -62,10 +62,10 @@
 
   <main id="main-content" class="wrap">
     <div class="ph fi">
-      <div class="stag">البوصلة</div>
+      <div class="stag" lang="ar" dir="rtl">البوصلة</div>
       <h1 class="st" data-i18n="qibla_title">Qibla <span>Compass</span></h1>
       <div class="sl"></div>
-      <p class="ph-sub">Find the direction toward the Kaaba in Mecca</p>
+      <p class="ph-sub" data-i18n="qibla_sub">Find the direction toward the Kaaba in Mecca</p>
     </div>
 
     <section class="sec sec-pb60">
@@ -83,7 +83,7 @@
                 <line x1="200" y1="20" x2="200" y2="50" stroke="#f0c040" stroke-width="3"/>
                 <line x1="380" y1="200" x2="350" y2="200" stroke="#b8cef0" stroke-width="2"/>
                 <line x1="200" y1="380" x2="200" y2="350" stroke="#b8cef0" stroke-width="2"/>
-                <line x1="200" y1="200" x2="50" y2="200" stroke="#b8cef0" stroke-width="2"/>
+                <line x1="20" y1="200" x2="50" y2="200" stroke="#b8cef0" stroke-width="2"/>
               </g>
               <g id="degreeMarks" fill="none" stroke="#b8cef0" stroke-width="1" opacity="0.3">
                 <circle cx="200" cy="200" r="170"/>
@@ -101,34 +101,34 @@
               </defs>
             </svg>
 
-            <div class="bearing-label">Qibla Direction</div>
+            <div class="bearing-label" data-i18n="qibla_direction">Qibla Direction</div>
             <div class="bearing-display" id="bearingDisplay">--°</div>
 
             <div class="info-card">
-              <div class="info-title">Current Status</div>
-              <div class="info-value">
+              <div class="info-title" data-i18n="qibla_status_title">Current Status</div>
+              <div class="info-value" role="status" aria-live="polite">
                 <span class="status-indicator status-waiting"></span>
-                <span id="statusText">Enable location access or enter coordinates</span>
+                <span id="statusText" data-i18n="qibla_status_wait">Enable location access or enter coordinates</span>
               </div>
             </div>
 
             <div class="button-group">
-              <button type="button" id="findLocBtn" class="btn-action primary">📍 Find My Location</button>
-              <button type="button" id="openManualBtn" class="btn-action">🗺️ Enter Manually</button>
-              <button type="button" id="compassPermBtn" class="btn-action btn-full hidden">🧭 Enable Live Compass (iOS)</button>
+              <button type="button" id="findLocBtn" class="btn-action primary" data-i18n="prayer_detect_btn">📍 Find My Location</button>
+              <button type="button" id="openManualBtn" class="btn-action" data-i18n="prayer_manual_btn">🗺️ Enter Manually</button>
+              <button type="button" id="compassPermBtn" class="btn-action btn-full hidden" data-i18n="qibla_enable_compass">🧭 Enable Live Compass (iOS)</button>
             </div>
 
             <div class="error-message" id="errorMessage" role="alert"></div>
 
             <div class="info-card">
-              <div class="info-title">Location Information</div>
+              <div class="info-title" data-i18n="qibla_loc_info">Location Information</div>
               <div class="info-grid">
                 <div>
-                  <div class="coord-label">Latitude</div>
+                  <div class="coord-label" data-i18n="qibla_lat">Latitude</div>
                   <div class="info-value info-value--accent" id="latDisplay">--</div>
                 </div>
                 <div>
-                  <div class="coord-label">Longitude</div>
+                  <div class="coord-label" data-i18n="qibla_lon">Longitude</div>
                   <div class="info-value info-value--accent" id="lonDisplay">--</div>
                 </div>
               </div>
@@ -137,10 +137,10 @@
 
           <!-- Sidebar -->
           <div class="stats-widget">
-            <h2>🕋 Mecca Information</h2>
+            <h2 data-i18n="qibla_mecca_info">🕋 Mecca Information</h2>
 
             <div class="stat-item">
-              <div class="stat-label">Kaaba Coordinates</div>
+              <div class="stat-label" data-i18n="qibla_kaaba_coords">Kaaba Coordinates</div>
               <div class="stat-value stat-value--coords">21.42°N<br>39.83°E</div>
             </div>
 
@@ -150,8 +150,8 @@
             </div>
 
             <div class="stat-item">
-              <div class="stat-label">Your Location</div>
-              <div class="info-value info-value--accent" id="locationNameDisplay">Not set</div>
+              <div class="stat-label" data-i18n="qibla_your_loc">Your Location</div>
+              <div class="info-value info-value--accent" id="locationNameDisplay" data-i18n="qibla_not_set">Not set</div>
             </div>
 
             <div class="stat-item">
@@ -159,7 +159,7 @@
               <div><span class="stat-value" id="headingDisplay">--</span><span class="stat-unit">°</span></div>
             </div>
 
-            <button type="button" id="shareLocBtn" class="btn-action btn-full">📤 Share Location</button>
+            <button type="button" id="shareLocBtn" class="btn-action btn-full" data-i18n="qibla_share_btn">📤 Share Location</button>
           </div>
         </div>
       </div>
@@ -168,19 +168,19 @@
     <!-- MANUAL LOCATION MODAL -->
     <div id="manualLocationModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="manualModalTitle">
       <div class="modal-dialog">
-        <h2 id="manualModalTitle" class="modal-title">📍 Enter Coordinates</h2>
-        <p class="modal-desc">Enter latitude and longitude coordinates manually:</p>
+        <h2 id="manualModalTitle" class="modal-title" data-i18n="qibla_modal_title">📍 Enter Coordinates</h2>
+        <p class="modal-desc" data-i18n="qibla_modal_desc">Enter latitude and longitude coordinates manually:</p>
         <div class="modal-field">
-          <label class="modal-label" for="manualLat">Latitude (-90 to 90)</label>
+          <label class="modal-label" for="manualLat" data-i18n="qibla_modal_lat_lbl">Latitude (-90 to 90)</label>
           <input id="manualLat" type="number" step="any" placeholder="e.g. 55.7558" class="modal-input">
         </div>
         <div class="modal-field">
-          <label class="modal-label" for="manualLon">Longitude (-180 to 180)</label>
+          <label class="modal-label" for="manualLon" data-i18n="qibla_modal_lon_lbl">Longitude (-180 to 180)</label>
           <input id="manualLon" type="number" step="any" placeholder="e.g. 37.6173" class="modal-input">
         </div>
         <div class="modal-actions">
-          <button type="button" id="cancelManualBtn" class="btn-action">Cancel</button>
-          <button type="button" id="applyManualBtn" class="btn-action primary">Apply</button>
+          <button type="button" id="cancelManualBtn" class="btn-action" data-i18n="common_cancel">Cancel</button>
+          <button type="button" id="applyManualBtn" class="btn-action primary" data-i18n="common_apply">Apply</button>
         </div>
       </div>
     </div>
@@ -220,8 +220,8 @@
   </div>
   <div id="sheetOverlay" class="sheet-overlay" data-action="toggle-mobile-account"></div>
 
-  <script defer src="../shared.js?v=65896316"></script>
-  <script defer src="../js/pages/qibla.js?v=46f764e9"></script>
-  <script defer src="../i18n.js?v=08602333"></script>
+  <script defer src="../shared.js?v=090526ee"></script>
+  <script defer src="../js/pages/qibla.js?v=6e1f6bcd"></script>
+  <script defer src="../i18n.js?v=2946b9c5"></script>
 </body>
 </html>

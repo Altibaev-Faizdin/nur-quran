@@ -21,8 +21,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link id="noorFonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@500;700&family=Lato:wght@300;400;700&family=Scheherazade+New:wght@400;700&display=swap" media="print">
-  <link rel="stylesheet" href="/shared.css?v=ead49ea1">
-  <link rel="stylesheet" href="/css/pages.css?v=42ffd8db">
+  <link rel="stylesheet" href="/shared.css?v=53179461">
+  <link rel="stylesheet" href="/css/pages.css?v=623f574a">
 </head>
 <body>
   <nav>
@@ -49,7 +49,7 @@
         Sahifa topilmadi yoki ko'chirilgan.
       </p>
       <a href="/index.html" class="notfound-btn">
-        <span>🏠</span> <span>Return to Home</span>
+        <span>🏠</span> <span data-i18n="notfound_home">Return to Home</span>
       </a>
     </div>
   </main>
@@ -63,7 +63,30 @@
     <div class="fc" data-i18n="footer_text">Free Forever · No Ads · Made with ❤️ for the Ummah</div>
   </footer>
 
-  <script defer src="/shared.js?v=65896316"></script>
-  <script defer src="/i18n.js?v=08602333"></script>
+  <div class="mob-nav">
+    <a href="/index.html"><div class="mn-ic">🏠</div><div data-i18n="mn_home">Home</div></a>
+    <a href="/pages/quran.html"><div class="mn-ic">📖</div><div data-i18n="mn_quran">Quran</div></a>
+    <a href="/pages/reciters.html"><div class="mn-ic">🎙️</div><div data-i18n="mn_reciters">Audio</div></a>
+    <a href="/pages/prayer.html"><div class="mn-ic">🕐</div><div data-i18n="mn_prayer">Prayer</div></a>
+    <button type="button" class="mob-nav-btn" data-action="toggle-mobile-account" aria-label="Account menu"><div class="mn-ic">👤</div><div data-i18n="mn_account">Account</div></button>
+  </div>
+
+  <div id="mobAccountSheet" class="bottom-sheet">
+    <div class="sheet-content">
+      <div class="sheet-handle"></div>
+      <h2 class="sheet-title" data-i18n="mn_account_title">My Account</h2>
+      <div class="sheet-links">
+        <a href="/pages/login.html" class="btn bo" data-i18n="auth_login_btn" data-auth="out">Login</a>
+        <a href="/pages/register.html" class="btn bp mb-15" data-i18n="auth_register_btn" data-auth="out">Register</a>
+        <a href="/pages/bookmarks.html" class="sheet-item" data-auth="in"><span class="ic">🔖</span> <span data-i18n="nav_bookmarks">Bookmarks</span></a>
+        <button type="button" class="sheet-item" data-action="toggle-lang"><span class="ic">🌍</span> <span data-i18n="settings_lang">Language</span></button>
+        <button type="button" class="sheet-item" data-action="logout" data-auth="in"><span class="ic">🚪</span> <span data-i18n="auth_logout_btn">Logout</span></button>
+      </div>
+    </div>
+  </div>
+  <div id="sheetOverlay" class="sheet-overlay" data-action="toggle-mobile-account"></div>
+
+  <script defer src="/shared.js?v=090526ee"></script>
+  <script defer src="/i18n.js?v=2946b9c5"></script>
 </body>
 </html>

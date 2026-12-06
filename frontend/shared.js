@@ -31,10 +31,10 @@ const NoorStorage = {
       if (v === null) return defaultVal;
       try {
         return JSON.parse(v);
-      } catch (e) {
+      } catch (_e) {
         return v;
       }
-    } catch (e) {
+    } catch (_e) {
       return defaultVal;
     }
   },
@@ -92,7 +92,7 @@ if (typeof window !== 'undefined') {
     ['access_token', 'refresh_token', 'nq_access_token', 'nq_refresh_token'].forEach(function(k) {
       localStorage.removeItem(k);
     });
-  } catch (e) { /* storage disabled */ }
+  } catch (_e) { /* storage disabled */ }
 }
 
 // ── RESILIENT SURAH FETCHER (Offline IndexedDB -> Backend -> alquran.cloud) ──
@@ -100,17 +100,22 @@ async function fetchSurahData(surahNum, lang) {
   lang = lang || 'en';
   const editionMap = { en: 'en.asad', ru: 'ru.kuliev', uz: 'uz.sodik' };
   const edition = editionMap[lang] || 'en.asad';
+  let staleCached = null;
 
   // 1. Check native IndexedDB cache first
   if (window.NoorDB && typeof window.NoorDB.getSurah === 'function') {
     try {
       const cached = await window.NoorDB.getSurah(surahNum, lang);
       if (cached && (cached.code === 200 || cached.data)) {
+        const hasTranslit = Array.isArray(cached.data) && cached.data.length >= 3 && cached.data[2] && Array.isArray(cached.data[2].ayahs);
         if (!navigator.onLine) {
           return cached;
         }
-        _backgroundSyncSurah(surahNum, lang, edition);
-        return cached;
+        if (hasTranslit) {
+          _backgroundSyncSurah(surahNum, lang);
+          return cached;
+        }
+        staleCached = cached;
       }
     } catch (e) {
       console.warn('IndexedDB cache lookup failed for surah ' + surahNum, e);
@@ -129,26 +134,27 @@ async function fetchSurahData(surahNum, lang) {
       const d = await res.json();
       if (d && (d.code === 200 || d.data)) {
         if (window.NoorDB && window.NoorDB.saveSurah) {
-          window.NoorDB.saveSurah(surahNum, lang, d);
+          await window.NoorDB.saveSurah(surahNum, lang, d);
         }
         return d;
       }
     }
-  } catch (e) {
+  } catch (_e) {
     // Backend offline / timeout -> proceed directly to alquran.cloud
   }
 
   // 3. Fallback to public API alquran.cloud
   try {
-    const pubUrl = `https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,${edition}`;
+    const pubUrl = `https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,${edition},en.transliteration`;
     const res = await fetch(pubUrl);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const d = await res.json();
     if (window.NoorDB && window.NoorDB.saveSurah) {
-      window.NoorDB.saveSurah(surahNum, lang, d);
+      await window.NoorDB.saveSurah(surahNum, lang, d);
     }
     return d;
   } catch (e) {
+    if (staleCached) return staleCached;
     if (window.NoorDB && window.NoorDB.getSurah) {
       try {
         const lastResort = await window.NoorDB.getSurah(surahNum, lang);
@@ -160,18 +166,27 @@ async function fetchSurahData(surahNum, lang) {
     console.warn('Fallback to basic uthmani text for surah ' + surahNum, e);
     const singleUrl = `https://api.alquran.cloud/v1/surah/${surahNum}`;
     const res = await fetch(singleUrl);
+    if (!res.ok) throw new Error('HTTP ' + res.status, { cause: e });
     const d = await res.json();
-    return {
+    if (!d || !d.data || !Array.isArray(d.data.ayahs)) {
+      throw new Error('Invalid fallback surah response', { cause: e });
+    }
+    const shaped = {
       code: 200,
       data: [
         { edition: { identifier: 'quran-uthmani' }, ayahs: d.data.ayahs },
-        { edition: { identifier: edition }, ayahs: d.data.ayahs.map(a => ({ numberInSurah: a.numberInSurah, text: '' })) }
+        { edition: { identifier: edition }, ayahs: d.data.ayahs.map(a => ({ numberInSurah: a.numberInSurah, text: '' })) },
+        { edition: { identifier: 'en.transliteration' }, ayahs: d.data.ayahs.map(a => ({ numberInSurah: a.numberInSurah, text: '' })) }
       ]
     };
+    if (window.NoorDB && window.NoorDB.saveSurah) {
+      await window.NoorDB.saveSurah(surahNum, lang, shaped);
+    }
+    return shaped;
   }
 }
 
-async function _backgroundSyncSurah(surahNum, lang, edition) {
+async function _backgroundSyncSurah(surahNum, lang) {
   try {
     const res = await fetch(`${API_BASE}/surahs/${surahNum}/?lang=${lang}`);
     if (res.ok) {
@@ -186,12 +201,11 @@ async function _backgroundSyncSurah(surahNum, lang, edition) {
 }
 if (typeof window !== 'undefined') window.fetchSurahData = fetchSurahData;
 
-// ── RECITERS DATA ──
-// Alafasy removed; Sherif Mostafa and Sheikh Saud Al-Juma'a added.
+// ── RECITERS DATA (10 Verified Reciters) ──
 const RECITERS = [
   {
     id: 'abdulbasit',
-    server: 'https://server7.mp3quran.net/basit/',
+    server: 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/',
     photo: '../assets/images/reciters/abdulbasit.webp?v=2',
     ar: 'عبد الباسط عبد الصمد',
     en: 'Abdul Basit Abd us-Samad',
@@ -203,7 +217,7 @@ const RECITERS = [
   },
   {
     id: 'ghamdi',
-    server: 'https://server7.mp3quran.net/s_gmd/',
+    server: 'https://cdn.mp3quran.net/audio/saad-ghamdi/r1/',
     photo: '../assets/images/reciters/ghamdi.webp?v=2',
     ar: 'سعد الغامدي',
     en: 'Saad Al-Ghamdi',
@@ -215,7 +229,7 @@ const RECITERS = [
   },
   {
     id: 'minshawi',
-    server: 'https://server10.mp3quran.net/minsh/',
+    server: 'https://cdn.mp3quran.net/audio/muhammad-minshawi/r2/',
     photo: '../assets/images/reciters/minshawi.webp?v=2',
     ar: 'محمد صديق المنشاوي',
     en: 'Mohamed Siddiq El-Minshawi',
@@ -227,7 +241,7 @@ const RECITERS = [
   },
   {
     id: 'maher',
-    server: 'https://server12.mp3quran.net/maher/',
+    server: 'https://cdn.mp3quran.net/audio/maher-muaiqly/r1/',
     photo: '../assets/images/reciters/maher.webp?v=2',
     ar: 'ماهر المعيقلي',
     en: 'Maher Al Muaiqly',
@@ -239,7 +253,7 @@ const RECITERS = [
   },
   {
     id: 'mishary_alafasy',
-    server: 'https://server8.mp3quran.net/afs/',
+    server: 'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/',
     photo: '../assets/images/reciters/mishary_alafasy.webp?v=2',
     ar: 'مشاري العفاسي',
     en: 'Mishary Alafasy',
@@ -251,7 +265,7 @@ const RECITERS = [
   },
   {
     id: 'islam_sobhi',
-    server: 'https://server14.mp3quran.net/islam/Rewayat-Hafs-A-n-Assem/',
+    server: 'https://cdn.mp3quran.net/audio/islam-sobhi/r1/',
     photo: '../assets/images/reciters/islam_sobhi.webp?v=2',
     ar: 'إسلام صبحي',
     en: 'Islam Sobhi',
@@ -263,7 +277,7 @@ const RECITERS = [
   },
   {
     id: 'yasser_dosari',
-    server: 'https://server11.mp3quran.net/yasser/',
+    server: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1/',
     photo: '../assets/images/reciters/yasser_dosari.webp?v=2',
     ar: 'ياسر الدوسري',
     en: 'Yasser Al-Dosari',
@@ -287,7 +301,7 @@ const RECITERS = [
   },
   {
     id: 'abdurrahman_mossad',
-    server: 'https://download.quranplayermp3.com/quran/mix/Abdul-Rahman-Mosad/',
+    server: 'https://media.way2quran.com/abdul-rahman-musaad/hafs-an-asim/',
     photo: '../assets/images/reciters/abdurrahman_mossad.webp?v=2',
     ar: 'عبدالرحمن مسعد',
     en: 'Abdurrahman Mossad',
@@ -299,7 +313,7 @@ const RECITERS = [
   },
   {
     id: 'raad_kurdi',
-    server: 'https://server6.mp3quran.net/kurdi/',
+    server: 'https://cdn.mp3quran.net/audio/raad-kurdi/r1/',
     photo: '../assets/images/reciters/raad_kurdi.webp?v=2',
     ar: 'رعد محمد الكردي',
     en: 'Raad Mohammad Al Kurdi',
@@ -359,26 +373,274 @@ if (typeof window !== 'undefined') {
   window.SURAHS = SURAHS;
 }
 
+function cleanQuranText(text) {
+  return String(text || '')
+    .replace(/[\uFEFF\u200B\u200E\u200F]/g, '')
+    .trim();
+}
+
+var _LEADING_BASMALA_RE = (function () {
+  var t = '[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]*';
+  var pattern =
+    '^' +
+    '\\u0628' + t + '\\u0633' + t + '\\u0645' + t + '\\s+' +
+    '[\\u0671\\u0627]' + t + '\\u0644' + t + '\\u0644' + t + '\\u0647' + t + '\\s+' +
+    '[\\u0671\\u0627]' + t + '\\u0644' + t + '\\u0631' + t + '\\u062D' + t + '\\u0645' + t + '\\u0646' + t + '\\s+' +
+    '[\\u0671\\u0627]' + t + '\\u0644' + t + '\\u0631' + t + '\\u062D' + t + '\\u064A' + t + '\\u0645' + t + '\\s*';
+  return new RegExp(pattern, 'u');
+})();
+
+function stripLeadingBasmala(text, surahNum, ayahNum) {
+  var cleaned = cleanQuranText(text);
+  if (surahNum === 1 || surahNum === 9 || ayahNum !== 1) return cleaned;
+  return cleaned.replace(_LEADING_BASMALA_RE, '').trim();
+}
+
+function getSurahAyahCount(surahNum) {
+  var n = parseInt(surahNum, 10);
+  if (!n || n < 1 || n > 114) return 0;
+  var s = SURAHS[n - 1];
+  return s ? s.v : 0;
+}
+
+function isValidAyahRef(surahNum, ayahNum) {
+  var s = parseInt(surahNum, 10);
+  var a = parseInt(ayahNum, 10);
+  var maxAyahs = getSurahAyahCount(s);
+  return Number.isInteger(s) && Number.isInteger(a) && maxAyahs > 0 && a >= 1 && a <= maxAyahs;
+}
+
+if (typeof window !== 'undefined') {
+  window.cleanQuranText = cleanQuranText;
+  window.stripLeadingBasmala = stripLeadingBasmala;
+  window.getSurahAyahCount = getSurahAyahCount;
+  window.isValidAyahRef = isValidAyahRef;
+}
+
 const RECITER_SURAH_AVAILABILITY = {
-  abdurrahman_mossad: [1, 29],
-  sherif_mostafa: [65, 66, 67, 71, 75, 76, 77, 89],
-  islam_sobhi_excluded: [36, 45],
+  abdurrahman_mossad: [1, 11, 15, 17, 25, 29, 32, 49, 67, 73, 78, 87, 88, 93, 94, 95, 100, 101, 107, 112, 113, 114],
+  sherif_mostafa: [1, 13, 15, 18, 19, 20, 28, 29, 31, 32, 36, 53, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 79, 85, 89, 90, 92, 99, 109],
+};
+
+const _IA_2023 = 'https://archive.org/download/20230818_20230818_1430/';
+const _SHERIF_OFFICIAL_23 = new Set([13, 15, 19, 20, 31, 32, 53, 55, 56, 57, 60, 61, 62, 63, 64, 65, 66, 67, 71, 75, 76, 77, 89]);
+const _SHERIF_EXTRA_URLS = {
+  1: _IA_2023 + encodeURIComponent('001s  1  سورة الفاتحه بصوت القارئ شريف مصطفى  Surat AlFatiha.mp3'),
+  18: _IA_2023 + encodeURIComponent('018s  18   سوره ألكهف كامله ألقارئ شريف مصطفى.mp3'),
+  28: _IA_2023 + encodeURIComponent('028s  28  سورة القصص شريف مصطفى Alkasas.mp3'),
+  29: _IA_2023 + encodeURIComponent('029s  29  سورة العنكبوت (كاملة)🧡حصرياً لأول مرة!!  إملئ قلبك هدوءاً وسكينه😴❤️ شريف مصطفى 🖤.mp3'),
+  36: _IA_2023 + encodeURIComponent('036s   36   سورة يس كاملة قلب القران  القارئ شريف مصطفى  Surat Yaseen  Sherif Mostafa.mp3'),
+  58: 'https://archive.org/download/20230810_20230810_1120/' + encodeURIComponent('سورة المجادلة(كاملة) القارئ شريف مصطفى.mp3'),
+  59: 'https://archive.org/download/surah-al-hashr-sherif-mostafa-new/' + encodeURIComponent('سورة الحشر(كامله)🎧❤️ __ القارئ شريف مصطفى🌹 Surah Al-Hashr __ sherif mostafa NEW.mp3'),
+  68: _IA_2023 + encodeURIComponent('068s  68  سورة القلم (كاملة)❤️ شريف مصطفي Surat Al-Qalam.mp3'),
+  69: _IA_2023 + encodeURIComponent('069s  69  سورة الحاقة كاملة بصوت جميل جدا القارئ شريف مصطفى سورة الحاقة بصوت يريح القلب هدوء وسكينة قران.mp3'),
+  70: _IA_2023 + encodeURIComponent('70s  70  Quran By Sherif Mostafa  💔😭  شريف مصطفى سورة المعارج  تلاوة خاشعة تبكي القلب.mp3'),
+  72: _IA_2023 + encodeURIComponent('072s  72  أخيراً وبعد طول إنتظار 😍 سورة الجن كاملة للقارئ شريف مصطفى❤️ إسمعها حالاً 👌.mp3'),
+  73: _IA_2023 + encodeURIComponent('073s  73  سورة المزمل كاملة•😍❤️  تلاوة تحلق بك إلى عنان السماء•🌸  القارئ شريف مصطفي🌹.mp3'),
+  74: _IA_2023 + encodeURIComponent('074s  74  Sherif Mostaf Surah Al-Muddathir heart melting voice💛 سورة المدثر كاملة شريف مصطفى.mp3'),
+  79: _IA_2023 + encodeURIComponent('079s  79  تلاوه حزينة لسورة النازعات كاملة القارئ شريف مصطفى Naziat surah Quran 720 HD.mp3'),
+  85: _IA_2023 + encodeURIComponent('085s  85  سورة البروج كامله  القارئ شريف مصطفى.mp3'),
+  90: _IA_2023 + encodeURIComponent('090s  90  سورة البلد للقارئ شريف مصطفى.mp3'),
+  92: _IA_2023 + encodeURIComponent('092s  92   شريف مصطفى بدون مؤثرات صوتية - سورة الليل.mp3'),
+  99: _IA_2023 + encodeURIComponent('099s  99  سورة الزلزلة شريف مصطفى   Suart Az  Zalzalah360P.mp3'),
+  109: _IA_2023 + encodeURIComponent('109s  109   سورة الكافرون شريف مصطفى  Suart AlKafirun.mp3'),
+};
+const _MOSSAD_W2Q = new Set([11, 15, 17, 25, 32, 49, 67, 73, 78, 87, 88, 93, 94, 95, 100, 101, 107, 112, 113, 114]);
+const _MOSSAD_IA = new Set([15, 25, 29, 32, 49, 67, 73, 78, 87, 88, 100, 107, 112, 113, 114]);
+const _MOSSAD_QPM = new Set([29, 32, 49, 73, 78, 87, 88, 100, 107]);
+
+const RECITER_AUDIO_MANIFEST = {
+  abdulbasit: {
+    surahServers: [
+      'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/',
+      'https://server7.mp3quran.net/basit/Almusshaf-Al-Mojawwad/',
+      'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/',
+      'https://server7.mp3quran.net/basit/',
+      'https://download.quranplayermp3.com/quran/mix/Abdul-Basit/',
+    ],
+    ayahServers: [
+      'https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/',
+      'https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/',
+      'https://everyayah.com/data/Abdul_Basit_Murattal_64kbps/',
+    ],
+  },
+  ghamdi: {
+    surahServers: [
+      'https://cdn.mp3quran.net/audio/saad-ghamdi/r1/',
+      'https://server7.mp3quran.net/s_gmd/',
+      'https://download.quranplayermp3.com/quran/mix/Saad-Al-Ghamdi/',
+    ],
+    ayahServers: [
+      'https://everyayah.com/data/Ghamadi_40kbps/',
+    ],
+  },
+  minshawi: {
+    surahServers: [
+      'https://cdn.mp3quran.net/audio/muhammad-minshawi/r2/',
+      'https://server10.mp3quran.net/minsh/Almusshaf-Al-Mojawwad/',
+      'https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/',
+      'https://server10.mp3quran.net/minsh/',
+      'https://download.quranplayermp3.com/quran/mix/Mohamed-Siddiq-El-Minshawi/',
+    ],
+    ayahServers: [
+      'https://everyayah.com/data/Minshawy_Mujawwad_192kbps/',
+      'https://everyayah.com/data/Minshawy_Mujawwad_64kbps/',
+      'https://everyayah.com/data/Minshawy_Murattal_128kbps/',
+    ],
+  },
+  maher: {
+    surahServers: [
+      'https://cdn.mp3quran.net/audio/maher-muaiqly/r1/',
+      'https://server12.mp3quran.net/maher/',
+      'https://download.quranplayermp3.com/quran/mix/Maher-Al-Muaiqly/',
+    ],
+    ayahServers: [
+      'https://everyayah.com/data/Maher_AlMuaiqly_64kbps/',
+    ],
+  },
+  mishary_alafasy: {
+    surahServers: [
+      'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/',
+      'https://server8.mp3quran.net/afs/',
+      'https://download.quranplayermp3.com/quran/mix/Mishary-Rashid-Alafasy/',
+    ],
+    ayahServers: [
+      'https://everyayah.com/data/Alafasy_128kbps/',
+      'https://everyayah.com/data/Alafasy_64kbps/',
+    ],
+  },
+  islam_sobhi: {
+    surahServers: [
+      'https://cdn.mp3quran.net/audio/islam-sobhi/r1/',
+      'https://server14.mp3quran.net/islam/Rewayat-Hafs-A-n-Assem/',
+      'https://download.quranplayermp3.com/quran/mix/Islam-Sobhi/',
+    ],
+    ayahServers: [],
+  },
+  yasser_dosari: {
+    surahServers: [
+      'https://cdn.mp3quran.net/audio/yasser-dosari/r1/',
+      'https://server11.mp3quran.net/yasser/',
+      'https://download.quranplayermp3.com/quran/mix/Yasser-Al-Dosari/',
+    ],
+    ayahServers: [
+      'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/',
+    ],
+  },
+  raad_kurdi: {
+    surahServers: [
+      'https://cdn.mp3quran.net/audio/raad-kurdi/r1/',
+      'https://server6.mp3quran.net/kurdi/',
+    ],
+    ayahServers: [],
+  },
+  sherif_mostafa: {
+    surahServers: [],
+    ayahServers: [],
+  },
+  abdurrahman_mossad: {
+    surahServers: [],
+    ayahServers: [],
+  },
 };
 
 function getReciterAvailableSurahs(reciterId) {
-  if (reciterId === 'abdurrahman_mossad') {
-    return SURAHS.filter(function(s) { return RECITER_SURAH_AVAILABILITY.abdurrahman_mossad.includes(s.n); });
-  }
-  if (reciterId === 'sherif_mostafa') {
-    return SURAHS.filter(function(s) { return RECITER_SURAH_AVAILABILITY.sherif_mostafa.includes(s.n); });
-  }
-  if (reciterId === 'islam_sobhi') {
-    return SURAHS.filter(function(s) { return !RECITER_SURAH_AVAILABILITY.islam_sobhi_excluded.includes(s.n); });
+  if (Object.prototype.hasOwnProperty.call(RECITER_SURAH_AVAILABILITY, reciterId)) {
+    var allowed = RECITER_SURAH_AVAILABILITY[reciterId];
+    return SURAHS.filter(function(s) { return allowed.indexOf(s.n) !== -1; });
   }
   return SURAHS;
 }
+
+function isSurahAvailableForReciter(reciterId, surahNum) {
+  var n = parseInt(surahNum, 10);
+  if (!n || n < 1 || n > 114) return false;
+  if (Object.prototype.hasOwnProperty.call(RECITER_SURAH_AVAILABILITY, reciterId)) {
+    return RECITER_SURAH_AVAILABILITY[reciterId].indexOf(n) !== -1;
+  }
+  return true;
+}
+
+function reciterSupportsAyahAudio(reciterId) {
+  var m = RECITER_AUDIO_MANIFEST[reciterId];
+  return !!(m && Array.isArray(m.ayahServers) && m.ayahServers.length > 0);
+}
+
+function getReciterSurahCandidates(reciterId, surahNum) {
+  var n = parseInt(surahNum, 10);
+  if (!n || n < 1 || n > 114) return [];
+  var sPadded = String(n).padStart(3, '0');
+  var urls = [];
+  var pushUnique = function(u) {
+    if (u && urls.indexOf(u) === -1) urls.push(u);
+  };
+
+  if (typeof window !== 'undefined' && window.NQ_AUDIO_CDN_BASE) {
+    pushUnique(String(window.NQ_AUDIO_CDN_BASE).replace(/\/+$/, '') + '/' + reciterId + '/' + sPadded + '.mp3');
+  }
+
+  if (reciterId === 'sherif_mostafa') {
+    if (!isSurahAvailableForReciter(reciterId, n)) return [];
+    if (_SHERIF_OFFICIAL_23.has(n)) {
+      pushUnique('https://download.quranplayermp3.com/quran/mix/Sherif-Mostafa/' + sPadded + '.mp3');
+      pushUnique('https://archive.org/download/SherifMustafa/' + sPadded + '.mp3');
+    } else if (_SHERIF_EXTRA_URLS[n]) {
+      pushUnique(_SHERIF_EXTRA_URLS[n]);
+    }
+    return urls;
+  }
+
+  if (reciterId === 'abdurrahman_mossad') {
+    if (!isSurahAvailableForReciter(reciterId, n)) return [];
+    if (n === 1) {
+      pushUnique('https://archive.org/download/abdulrahman-mosad/001%20Al-Fatiha%20%D8%A7%D9%84%D9%81%D8%A7%D8%AA%D8%AD%D8%A9.mp3');
+      return urls;
+    }
+    if (_MOSSAD_W2Q.has(n)) {
+      pushUnique('https://media.way2quran.com/abdul-rahman-musaad/hafs-an-asim/' + sPadded + '.mp3');
+    }
+    if (_MOSSAD_IA.has(n)) {
+      pushUnique('https://archive.org/download/AbdulrahmanMassaad/' + sPadded + '.mp3');
+    }
+    if (_MOSSAD_QPM.has(n)) {
+      pushUnique('https://download.quranplayermp3.com/quran/mix/Abdul-Rahman-Mosad/' + sPadded + '.mp3');
+    }
+    if (n === 29) {
+      pushUnique('https://archive.org/download/abdulrahman-mosad/029%20Al-Ankabut%20%D8%A7%D9%84%D8%B9%D9%86%D9%83%D8%A8%D9%88%D8%AA.mp3');
+    }
+    return urls;
+  }
+
+  var m = RECITER_AUDIO_MANIFEST[reciterId] || RECITER_AUDIO_MANIFEST.mishary_alafasy;
+  if (m && Array.isArray(m.surahServers)) {
+    m.surahServers.forEach(function(srv) { pushUnique(srv + sPadded + '.mp3'); });
+  }
+  var recObj = RECITERS.find(function(r) { return r.id === reciterId; });
+  if (recObj && recObj.server) pushUnique(recObj.server + sPadded + '.mp3');
+  return urls;
+}
+
+function getReciterAyahCandidates(reciterId, surahNum, ayahNum) {
+  var sPadded = String(surahNum).padStart(3, '0');
+  var aPadded = String(ayahNum).padStart(3, '0');
+  var m = RECITER_AUDIO_MANIFEST[reciterId];
+  var urls = [];
+  if (m && Array.isArray(m.ayahServers) && m.ayahServers.length) {
+    m.ayahServers.forEach(function(srv) {
+      urls.push(srv + sPadded + aPadded + '.mp3');
+    });
+  }
+  return urls;
+}
+
 if (typeof window !== 'undefined') {
+  window.RECITER_SURAH_AVAILABILITY = RECITER_SURAH_AVAILABILITY;
+  window.RECITER_AUDIO_MANIFEST = RECITER_AUDIO_MANIFEST;
   window.getReciterAvailableSurahs = getReciterAvailableSurahs;
+  window.isSurahAvailableForReciter = isSurahAvailableForReciter;
+  window.reciterSupportsAyahAudio = reciterSupportsAyahAudio;
+  window.getReciterSurahCandidates = getReciterSurahCandidates;
+  window.getReciterAyahCandidates = getReciterAyahCandidates;
 }
 
 // ── STARS (respects prefers-reduced-motion, batched lightweight canvas rendering) ──
@@ -480,7 +742,7 @@ function toHijri(date, adjustment) {
     try {
       adjustment = parseInt(localStorage.getItem('nq_hijri_adj') || '0', 10);
       if (isNaN(adjustment)) adjustment = 0;
-    } catch (e) {
+    } catch (_e) {
       adjustment = 0;
     }
   }
@@ -501,7 +763,7 @@ function toHijri(date, adjustment) {
       if (p.type === 'day') day = parseInt(p.value, 10);
     });
     return { day: day, month: m - 1, year: y };
-  } catch (err) {
+  } catch (_err) {
     const jd = Math.floor(d.getTime() / 86400000) + 2440587.5;
     let l = Math.floor(jd) - 1948440 + 10632, n = Math.floor((l - 1) / 10631);
     l = l - 10631 * n + 354;
@@ -557,6 +819,128 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
 function set(id, v) { const e = document.getElementById(id); if (e) e.textContent = v; }
 
 // ── ASTRONOMICAL OFFLINE PRAYER TIMES CALCULATION ──
+function getTimeZoneOffsetHours(timeZone, date) {
+  if (!timeZone || typeof Intl === 'undefined' || typeof Intl.DateTimeFormat !== 'function') return null;
+  try {
+    var fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZone,
+      timeZoneName: 'longOffset'
+    });
+    var parts = fmt.formatToParts(date || new Date());
+    var tzPart = '';
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i].type === 'timeZoneName') {
+        tzPart = parts[i].value;
+        break;
+      }
+    }
+    if (tzPart === 'GMT' || tzPart === 'UTC') return 0;
+    var m = tzPart.match(/(?:GMT|UTC)([+-])(\d{1,2})(?::?(\d{2}))?/);
+    if (m) {
+      var sign = m[1] === '-' ? -1 : 1;
+      var hrs = parseInt(m[2], 10);
+      var mins = parseInt(m[3] || '0', 10);
+      return sign * (hrs + mins / 60);
+    }
+  } catch (_e) { /* unsupported IANA timezone */ }
+  return null;
+}
+
+function inferTimeZoneFromCoords(lat, lng) {
+  // Central Asia (Kazakhstan unified to UTC+5 since March 2024; Kyrgyzstan stays UTC+6)
+  if (lat >= 39.1 && lat <= 43.05 && lng >= 70.8 && lng <= 80.4) return 'Asia/Bishkek';
+  if (lat >= 35.5 && lat <= 43.1 && lng >= 52.5 && lng <= 71.5) return 'Asia/Tashkent';
+  if (lat >= 43.05 && lat <= 54.5 && lng >= 46.5 && lng <= 87.3 && !(lat >= 53.5 && lng >= 72.5)) {
+    return 'Asia/Almaty';
+  }
+  // Middle East & North Africa
+  if (lat >= 12.5 && lat <= 32.2 && lng >= 34.5 && lng <= 51.5) return 'Asia/Riyadh';
+  if (lat >= 16.5 && lat <= 26.5 && lng > 51.5 && lng <= 60.0) return 'Asia/Dubai';
+  if (lat >= 25.0 && lat <= 38.8 && lng >= 44.5 && lng <= 61.5) return 'Asia/Tehran';
+  if (lat >= 22.0 && lat <= 31.7 && lng >= 24.7 && lng < 34.5) return 'Africa/Cairo';
+  if (lat >= 27.6 && lat <= 36.0 && lng >= -13.2 && lng <= -1.0) return 'Africa/Casablanca';
+  // Turkey & Europe (DST-aware via Intl)
+  if (lat >= 35.8 && lat <= 42.2 && lng >= 25.6 && lng <= 44.9) return 'Europe/Istanbul';
+  if (lat >= 49.5 && lat <= 61.0 && lng >= -10.8 && lng <= 2.0) return 'Europe/London';
+  if (lat >= 74.0 && lat <= 81.5 && lng >= 10.0 && lng <= 34.0) return 'Arctic/Longyearbyen';
+  if (lat >= 55.0 && lat <= 71.5 && lng >= 4.5 && lng <= 24.5) return 'Europe/Oslo';
+  if (lat >= 59.5 && lat <= 70.5 && lng > 24.5 && lng <= 31.5) return 'Europe/Helsinki';
+  if (lat >= 36.0 && lat <= 55.5 && lng >= -9.5 && lng <= 15.0) return 'Europe/Paris';
+  if (lat >= 34.5 && lat < 44.0 && lng > 15.0 && lng < 25.6) return 'Europe/Athens';
+  if (lat >= 44.0 && lat <= 55.5 && lng > 15.0 && lng <= 24.5) return 'Europe/Warsaw';
+  // Russia
+  if (lat >= 54.3 && lat <= 55.3 && lng >= 19.6 && lng <= 22.9) return 'Europe/Kaliningrad';
+  if (lat >= 43.0 && lat <= 71.0 && lng >= 28.0 && lng <= 48.5) return 'Europe/Moscow';
+  if (lat >= 51.0 && lat <= 69.0 && lng > 48.5 && lng <= 54.5) return 'Europe/Samara';
+  if (lat >= 54.0 && lat <= 71.0 && lng > 54.5 && lng <= 68.0) return 'Asia/Yekaterinburg';
+  if (lat >= 54.5 && lat <= 72.0 && lng > 68.0 && lng <= 89.0) return 'Asia/Novosibirsk';
+  // South, East & Southeast Asia
+  if (lat >= 23.5 && lat <= 37.1 && lng >= 60.8 && lng <= 75.5) return 'Asia/Karachi';
+  if (lat >= 20.7 && lat <= 26.7 && lng >= 88.0 && lng <= 92.7) return 'Asia/Dhaka';
+  if (lat >= 6.5 && lat <= 35.5 && lng >= 68.1 && lng <= 97.4) return 'Asia/Kolkata';
+  if (lat >= 1.1 && lat <= 7.4 && lng >= 99.6 && lng <= 119.3) return 'Asia/Kuala_Lumpur';
+  if (lat >= -9.5 && lat <= 5.5 && lng >= 95.0 && lng <= 115.0) return 'Asia/Jakarta';
+  if (lat >= 18.0 && lat <= 53.5 && lng >= 73.5 && lng <= 135.0) return 'Asia/Shanghai';
+  if (lat >= 24.0 && lat <= 45.6 && lng >= 122.9 && lng <= 146.0) return 'Asia/Tokyo';
+  // North America
+  if (lat >= 15.0 && lat <= 72.0 && lng >= -67.0 && lng <= -52.0) return 'America/Halifax';
+  if (lat >= 24.0 && lat <= 72.0 && lng >= -85.0 && lng < -67.0) return 'America/New_York';
+  if (lat >= 24.0 && lat <= 72.0 && lng >= -102.0 && lng < -85.0) return 'America/Chicago';
+  if (lat >= 24.0 && lat <= 72.0 && lng >= -115.0 && lng < -102.0) return 'America/Denver';
+  if (lat >= 24.0 && lat <= 72.0 && lng >= -125.0 && lng < -115.0) return 'America/Los_Angeles';
+  return null;
+}
+
+function resolveCoordsTimeZoneOffset(latitude, longitude, date, explicitTimeZone) {
+  if (explicitTimeZone) {
+    var explicitOff = getTimeZoneOffsetHours(explicitTimeZone, date);
+    if (explicitOff !== null && !isNaN(explicitOff)) return explicitOff;
+  }
+  if (typeof localStorage !== 'undefined') {
+    try {
+      var raw = localStorage.getItem('last_coords');
+      if (raw) {
+        var saved = JSON.parse(raw);
+        if (saved && saved.tz && Math.abs(saved.lat - latitude) < 0.15 && Math.abs(saved.lng - longitude) < 0.15) {
+          var savedOff = getTimeZoneOffsetHours(saved.tz, date);
+          if (savedOff !== null && !isNaN(savedOff)) return savedOff;
+        }
+      }
+    } catch (_e) { /* ignore storage errors */ }
+  }
+  var guessedTz = inferTimeZoneFromCoords(latitude, longitude);
+  if (guessedTz) {
+    var guessedOff = getTimeZoneOffsetHours(guessedTz, date);
+    if (guessedOff !== null && !isNaN(guessedOff)) return guessedOff;
+  }
+  return Math.max(-12, Math.min(14, Math.round(longitude / 15)));
+}
+
+function _formatAladhanDate(d) {
+  d = d || new Date();
+  var dd = String(d.getDate()).padStart(2, '0');
+  var mm = String(d.getMonth() + 1).padStart(2, '0');
+  var yyyy = d.getFullYear();
+  return dd + '-' + mm + '-' + yyyy;
+}
+
+function _saveLastCoords(lat, lng, tz) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    var prevTz = null;
+    var raw = localStorage.getItem('last_coords');
+    if (raw) {
+      var prev = JSON.parse(raw);
+      if (prev && prev.tz && Math.abs(prev.lat - lat) < 0.15 && Math.abs(prev.lng - lng) < 0.15) {
+        prevTz = prev.tz;
+      }
+    }
+    localStorage.setItem('last_coords', JSON.stringify({ lat: lat, lng: lng, tz: tz || prevTz || null }));
+  } catch (e) {
+    console.warn('Error saving last_coords:', e);
+  }
+}
+
 function calculateOfflinePrayerTimes(latitude, longitude, date, options) {
   date = date || new Date();
   options = options || {};
@@ -571,7 +955,7 @@ function calculateOfflinePrayerTimes(latitude, longitude, date, options) {
     3: { fajr: 18, isha: 17 },           // MWL (default)
     4: { fajr: 18.5, ishaInterval: 90 }, // Makkah Umm al-Qura
     5: { fajr: 19.5, isha: 17.5 },       // Egyptian Authority
-    13: { fajr: 18, isha: 17 },          // Diyanet
+    13: { fajr: 18, isha: 17, tune: { sunrise: -7, dhuhr: 5, asr: 4, maghrib: 7 } }, // Diyanet
     14: { fajr: 16, isha: 15 }           // SAMRF Russia
   };
 
@@ -585,7 +969,9 @@ function calculateOfflinePrayerTimes(latitude, longitude, date, options) {
   var year = date.getFullYear();
   var month = date.getMonth() + 1;
   var day = date.getDate();
-  var timezone = typeof options.timezone === 'number' ? options.timezone : -date.getTimezoneOffset() / 60;
+  var timezone = typeof options.timezone === 'number'
+    ? options.timezone
+    : resolveCoordsTimeZoneOffset(latitude, longitude, date, options.timeZone);
   // Julian Day at local noon (~12h - timezone/24) improves accuracy across longitude/timezone boundaries
   var D = (367 * year) - Math.floor((7 * (year + Math.floor((month + 9) / 12))) / 4)
     + Math.floor((275 * month) / 9) + day - 730531.5 + (0.5 - timezone / 24);
@@ -601,32 +987,41 @@ function calculateOfflinePrayerTimes(latitude, longitude, date, options) {
   if (equationOfTime < -12) equationOfTime += 24;
 
   var noon = fixHour(12 + timezone - (longitude / 15) - equationOfTime);
+  var safeLat = Math.max(-89.9, Math.min(89.9, latitude));
 
-  var sunAngleTime = function(angle, direction) {
-    var val = (-Math.sin(rad(angle)) - Math.sin(rad(latitude)) * Math.sin(rad(delta))) /
-              (Math.cos(rad(latitude)) * Math.cos(rad(delta)));
-    if (val > 1 || val < -1) return null;
+  var sunAngleRes = function(angle, direction, useLat) {
+    var effLat = Math.max(-89.9, Math.min(89.9, useLat !== undefined ? useLat : safeLat));
+    var val = (-Math.sin(rad(angle)) - Math.sin(rad(effLat)) * Math.sin(rad(delta))) /
+              (Math.cos(rad(effLat)) * Math.cos(rad(delta)));
+    if (val > 1) return { time: null, extreme: 1 };   // Polar night (below threshold)
+    if (val < -1) return { time: null, extreme: -1 }; // Polar day (above threshold)
     var hourAngle = deg(Math.acos(val)) / 15;
-    return fixHour(noon + (direction * hourAngle));
+    return { time: fixHour(noon + (direction * hourAngle)), extreme: 0 };
   };
 
   var asrTime = function() {
-    var diff = Math.abs(latitude - delta);
+    var diff = Math.abs(safeLat - delta);
     var shadowFactor = asrHanafi ? 2 : 1;
-    var angle = deg(Math.atan(shadowFactor + Math.tan(rad(diff))));
-    var val = (Math.sin(rad(90 - angle)) - Math.sin(rad(latitude)) * Math.sin(rad(delta))) /
-              (Math.cos(rad(latitude)) * Math.cos(rad(delta)));
-    if (val > 1 || val < -1) return fixHour(noon + (asrHanafi ? 3.8 : 3.2));
+    var x = shadowFactor + Math.tan(rad(diff));
+    var alt = x === 0 ? 90 : deg(Math.atan(1 / x));
+    var val = (Math.sin(rad(alt)) - Math.sin(rad(safeLat)) * Math.sin(rad(delta))) /
+              (Math.cos(rad(safeLat)) * Math.cos(rad(delta)));
+    if (val > 1 || val < -1) return fixHour(noon + (asrHanafi ? 0.65 : 0.4));
     var hourAngle = deg(Math.acos(val)) / 15;
     return fixHour(noon + hourAngle);
   };
 
-  var sunriseFloat = sunAngleTime(0.833, -1);
-  var maghribFloat = sunAngleTime(0.833, 1);
-  var fajrFloat = sunAngleTime(method.fajr, -1);
+  var sunriseRes = sunAngleRes(0.833, -1);
+  var maghribRes = sunAngleRes(0.833, 1);
+  var fajrRes = sunAngleRes(method.fajr, -1);
+  var ishaRes = method.ishaInterval ? { time: null, extreme: 0 } : sunAngleRes(method.isha, 1);
+
+  var sunriseFloat = sunriseRes.time;
+  var maghribFloat = maghribRes.time;
+  var fajrFloat = fajrRes.time;
   var ishaFloat = method.ishaInterval
     ? (maghribFloat !== null ? fixHour(maghribFloat + method.ishaInterval / 60) : null)
-    : sunAngleTime(method.isha, 1);
+    : ishaRes.time;
 
   if (sunriseFloat !== null && maghribFloat !== null && highLatMethod !== 'None') {
     var nightPortion = fixHour(24 - maghribFloat + sunriseFloat);
@@ -646,10 +1041,44 @@ function calculateOfflinePrayerTimes(latitude, longitude, date, options) {
           : (method.isha / 60) * nightPortion;
       ishaFloat = fixHour(maghribFloat + ishaDiff);
     }
+  } else if (sunriseRes.extreme === -1 || maghribRes.extreme === -1) {
+    // Polar day (Midnight sun): virtual sunrise & sunset meet at solar midnight
+    sunriseFloat = fixHour(noon - 12);
+    maghribFloat = fixHour(noon + 12);
+    if (fajrFloat === null) fajrFloat = sunriseFloat;
+    if (ishaFloat === null) {
+      ishaFloat = method.ishaInterval ? fixHour(maghribFloat + method.ishaInterval / 60) : maghribFloat;
+    }
+  } else if (sunriseFloat === null || maghribFloat === null) {
+    // Polar night: virtual sunrise & sunset meet at solar noon; preserve twilight Fajr/Isha when present
+    sunriseFloat = noon;
+    maghribFloat = noon;
+    var refLat = safeLat >= 0 ? 48.5 : -48.5;
+    if (fajrFloat === null) {
+      fajrFloat = sunAngleRes(method.fajr, -1, refLat).time;
+      if (fajrFloat === null) fajrFloat = fixHour(noon - 3);
+    }
+    if (ishaFloat === null) {
+      ishaFloat = method.ishaInterval
+        ? fixHour(maghribFloat + method.ishaInterval / 60)
+        : sunAngleRes(method.isha, 1, refLat).time;
+      if (ishaFloat === null) ishaFloat = fixHour(noon + 3);
+    }
+  }
+
+  var dhuhrFloat = noon;
+  var asrFloat = asrTime();
+  if (method.tune) {
+    if (method.tune.fajr) fajrFloat = fixHour(fajrFloat + method.tune.fajr / 60);
+    if (method.tune.sunrise) sunriseFloat = fixHour(sunriseFloat + method.tune.sunrise / 60);
+    if (method.tune.dhuhr) dhuhrFloat = fixHour(dhuhrFloat + method.tune.dhuhr / 60);
+    if (method.tune.asr) asrFloat = fixHour(asrFloat + method.tune.asr / 60);
+    if (method.tune.maghrib) maghribFloat = fixHour(maghribFloat + method.tune.maghrib / 60);
+    if (method.tune.isha) ishaFloat = fixHour(ishaFloat + method.tune.isha / 60);
   }
 
   var toHHMM = function(floatHour) {
-    if (floatHour === null || isNaN(floatHour)) return '--:--';
+    if (floatHour === null || isNaN(floatHour)) return '00:00';
     floatHour = fixHour(floatHour + 0.5 / 60);
     var h = Math.floor(floatHour);
     var m = Math.floor((floatHour - h) * 60);
@@ -659,8 +1088,8 @@ function calculateOfflinePrayerTimes(latitude, longitude, date, options) {
   return {
     Fajr: toHHMM(fajrFloat),
     Sunrise: toHHMM(sunriseFloat),
-    Dhuhr: toHHMM(noon),
-    Asr: toHHMM(asrTime()),
+    Dhuhr: toHHMM(dhuhrFloat),
+    Asr: toHHMM(asrFloat),
     Maghrib: toHHMM(maghribFloat),
     Isha: toHHMM(ishaFloat)
   };
@@ -719,7 +1148,9 @@ if (typeof window !== 'undefined') window.getPrayerSettings = getPrayerSettings;
 // ── PRAYER TIMES ──
 function loadPrayer(userInitiated) {
   var settings = getPrayerSettings();
-  var cacheKey = 'prayer_cache_' + settings.method + '_' + settings.school;
+  var now = new Date();
+  var dateStr = _formatAladhanDate(now);
+  var cacheKey = 'prayer_cache_' + dateStr + '_' + settings.method + '_' + settings.school;
   var PRAYER_CACHE_TTL = 30 * 60 * 1000;
   var cached = null;
   try {
@@ -749,7 +1180,11 @@ function loadPrayer(userInitiated) {
     }
     var la = lastCoords ? lastCoords.lat : 21.3891;
     var lo = lastCoords ? lastCoords.lng : 39.8579;
-    var t = calculateOfflinePrayerTimes(la, lo, new Date(), { method: settings.method, hanafi: settings.hanafi });
+    var t = calculateOfflinePrayerTimes(la, lo, new Date(), {
+      method: settings.method,
+      hanafi: settings.hanafi,
+      timeZone: lastCoords && lastCoords.tz ? lastCoords.tz : undefined
+    });
     set('ft', t.Fajr); set('srt', t.Sunrise); set('dt', t.Dhuhr);
     set('at', t.Asr); set('mt', t.Maghrib); set('it', t.Isha);
     hlPrayer(t); schedulePrayer(t);
@@ -757,13 +1192,12 @@ function loadPrayer(userInitiated) {
     if (b) b.textContent = "📍 Offline Calc";
   };
   var fetchPrayer = function (la, lo) {
-    try { localStorage.setItem('last_coords', JSON.stringify({lat: la, lng: lo})); } catch(e) {
-      console.warn('Error saving last_coords:', e);
-    }
-    fetch(`${API_BASE}/prayer-times/?lat=${la}&lng=${lo}&method=${settings.method}&school=${settings.school}`)
+    _saveLastCoords(la, lo);
+    fetch(`${API_BASE}/prayer-times/?lat=${la}&lng=${lo}&method=${settings.method}&school=${settings.school}&date=${dateStr}`)
       .then(r => r.json()).then(d => {
         if (!d || !d.data || !d.data.timings) throw new Error('Invalid prayer data response');
         const t = d.data.timings;
+        _saveLastCoords(la, lo, d.data.meta && d.data.meta.timezone);
         try { localStorage.setItem(cacheKey, JSON.stringify({ts: Date.now(), data: t})); } catch(e) {
           console.warn('Error saving prayer cache:', e);
         }
@@ -783,7 +1217,7 @@ function loadPrayer(userInitiated) {
           return fetchPrayer(c.lat, c.lng);
         }
       }
-    } catch (e) { /* ignore */ }
+    } catch (_e) { /* ignore */ }
     err();
   };
   if (!userInitiated || typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -804,29 +1238,67 @@ function loadPrayer(userInitiated) {
 }
 if (typeof window !== 'undefined') window.loadPrayer = loadPrayer;
 
+function _parseHHMMMinutes(s) {
+  if (!s || typeof s !== 'string') return NaN;
+  var m = s.match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return NaN;
+  var h = parseInt(m[1], 10), min = parseInt(m[2], 10);
+  return isNaN(h) || isNaN(min) ? NaN : h * 60 + min;
+}
+
 function hlPrayer(t) {
+  if (!t) return;
   const cur = new Date().getHours() * 60 + new Date().getMinutes();
-  const tm = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
-  const ps = [{ id: 'fi', m: tm(t.Fajr) }, { id: 'si', m: tm(t.Sunrise) }, { id: 'di', m: tm(t.Dhuhr) }, { id: 'ai', m: tm(t.Asr) }, { id: 'mi', m: tm(t.Maghrib) }, { id: 'ii', m: tm(t.Isha) }];
+  const ps = [
+    { id: 'fi', m: _parseHHMMMinutes(t.Fajr) },
+    { id: 'si', m: _parseHHMMMinutes(t.Sunrise) },
+    { id: 'di', m: _parseHHMMMinutes(t.Dhuhr) },
+    { id: 'ai', m: _parseHHMMMinutes(t.Asr) },
+    { id: 'mi', m: _parseHHMMMinutes(t.Maghrib) },
+    { id: 'ii', m: _parseHHMMMinutes(t.Isha) }
+  ];
   ps.forEach(p => { const e = document.getElementById(p.id); if (e) e.classList.remove('on'); });
-  for (let i = ps.length - 1; i >= 0; i--) { if (cur >= ps[i].m) { const e = document.getElementById(ps[i].id); if (e) { e.classList.add('on'); break; } } }
+  for (let i = ps.length - 1; i >= 0; i--) {
+    if (!isNaN(ps[i].m) && cur >= ps[i].m) {
+      const e = document.getElementById(ps[i].id);
+      if (e) { e.classList.add('on'); break; }
+    }
+  }
 }
 
 function schedulePrayer(t) {
   _prayerTimers.forEach(function(id) { clearTimeout(id); });
   _prayerTimers = [];
+  if (!t) return;
   ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].forEach(function(nm) {
-    const [h, m] = t[nm].split(':').map(Number);
+    const mins = _parseHHMMMinutes(t[nm]);
+    if (isNaN(mins)) return;
+    const h = Math.floor(mins / 60), m = mins % 60;
     const now = new Date(), tgt = new Date(); tgt.setHours(h, m, 0, 0);
     const diff = tgt - now;
     if (diff > 0 && diff < 86400000) _prayerTimers.push(setTimeout(function() { showAdhan(nm, t[nm]); }, diff));
   });
 }
 
+function populateAdhanReciterSelect() {
+  var sel = document.getElementById('adhanReciterSel');
+  if (!sel || typeof document === 'undefined') return;
+  sel.innerHTML = '';
+  RECITERS.forEach(function(r) {
+    var opt = document.createElement('option');
+    opt.value = r.id;
+    opt.textContent = r.en;
+    sel.appendChild(opt);
+  });
+  var savedReciter = NoorStorage.get('adhan_reciter', 'mishary_alafasy') || 'mishary_alafasy';
+  if (savedReciter === 'mishary') savedReciter = 'mishary_alafasy';
+  sel.value = savedReciter;
+}
+
 function showAdhan(nm, time) {
   const b = document.getElementById('adhan'); if (!b) return;
   set('adn', `Time for ${nm} Prayer`); set('ads', `${time} — ${nm} prayer time`);
-  var savedReciter = localStorage.getItem('adhan_reciter') || 'mishary_alafasy';
+  var savedReciter = NoorStorage.get('adhan_reciter', 'mishary_alafasy') || 'mishary_alafasy';
   var sel = document.getElementById('adhanReciterSel');
   if (sel) sel.value = savedReciter;
   b.classList.add('show');
@@ -840,14 +1312,22 @@ function showAdhan(nm, time) {
       adhanAud.id = 'adhan-audio';
       document.body.appendChild(adhanAud);
     }
-    adhanAud.src = reciterObj.server + '001.mp3';
-    adhanAud.play().catch(function(err) {
-      if (err && err.name === 'NotAllowedError') {
-        console.info('Adhan audio autoplay blocked by browser policy; user interaction needed.');
-      } else if (err && err.name !== 'AbortError') {
-        console.warn('Adhan audio play error:', err);
-      }
-    });
+    var adhanUrls = getReciterSurahCandidates(reciterObj.id, 1);
+    if (!adhanUrls.length) adhanUrls = getReciterSurahCandidates('mishary_alafasy', 1);
+    var adhanIdx = 0;
+    var tryAdhan = function() {
+      if (adhanIdx >= adhanUrls.length) return;
+      adhanAud.src = adhanUrls[adhanIdx++];
+      adhanAud.play().catch(function(err) {
+        if (err && err.name === 'NotAllowedError') {
+          console.info('Adhan audio autoplay blocked by browser policy; user interaction needed.');
+        } else if (err && err.name !== 'AbortError') {
+          tryAdhan();
+        }
+      });
+    };
+    adhanAud.onerror = tryAdhan;
+    tryAdhan();
   }
 }
 function closeAdhan() {
@@ -883,7 +1363,7 @@ function _getActiveLang() {
     return (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) ||
       (typeof localStorage !== 'undefined' && localStorage.getItem('lang')) ||
       'en';
-  } catch (e) {
+  } catch (_e) {
     return 'en';
   }
 }
@@ -897,6 +1377,8 @@ function initNetworkTracker() {
     var banner = document.createElement('div');
     banner.id = 'noor-offline-banner';
     banner.className = 'noor-offline-banner';
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('aria-live', 'polite');
     var lang = _getActiveLang();
     var text = (lang === 'ru' ? 'Нет подключения к сети' : (lang === 'uz' ? "Internetga ulanish yo'q" : 'No internet connection'));
     var icSpan = document.createElement('span');
@@ -942,7 +1424,7 @@ async function _loadRuntimeConfig() {
         window.NQ_AUDIO_CDN_BASE = String(cfg.audioCdnBase).replace(/\/+$/, '') + '/';
       }
     }
-  } catch (e) { /* Static/offline deployments operate without backend config */ }
+  } catch (_e) { /* Static/offline deployments operate without backend config */ }
 }
 
 // ── IN-MEMORY ACCESS TOKEN + HTTPONLY COOKIE AUTH MANAGER ──
@@ -966,16 +1448,16 @@ const NoorAuth = (function () {
   }
 
   function isHintActive() {
-    try { return localStorage.getItem('nq_session_hint') === '1'; } catch (e) { return false; }
+    try { return localStorage.getItem('nq_session_hint') === '1'; } catch (_e) { return false; }
   }
 
   function setSession(data) {
     if (data && data.access) _accessToken = data.access;
     if (data && data.username) {
       _username = data.username;
-      try { localStorage.setItem('nq_username_hint', data.username); } catch (e) { /* ignore */ }
+      try { localStorage.setItem('nq_username_hint', data.username); } catch (_e) { /* ignore */ }
     }
-    try { localStorage.setItem('nq_session_hint', '1'); } catch (e) { /* ignore */ }
+    try { localStorage.setItem('nq_session_hint', '1'); } catch (_e) { /* ignore */ }
     _syncUIState();
   }
 
@@ -986,7 +1468,10 @@ const NoorAuth = (function () {
       ['nq_session_hint', 'nq_username_hint', 'username', 'access_token', 'refresh_token', 'nq_access_token', 'nq_refresh_token', 'prayer_cache'].forEach(function (k) {
         localStorage.removeItem(k);
       });
-    } catch (e) { /* ignore */ }
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf('prayer_cache_') === 0) localStorage.removeItem(k);
+      });
+    } catch (_e) { /* ignore */ }
     _syncUIState();
   }
 
@@ -994,7 +1479,7 @@ const NoorAuth = (function () {
 
   function getUsername() {
     if (_username) return _username;
-    try { return localStorage.getItem('nq_username_hint') || ''; } catch (e) { return ''; }
+    try { return localStorage.getItem('nq_username_hint') || ''; } catch (_e) { return ''; }
   }
 
   function isAuthenticated() {
@@ -1037,7 +1522,7 @@ const NoorAuth = (function () {
     }
     try {
       return await refreshAccessToken();
-    } catch (e) {
+    } catch (_e) {
       return null;
     }
   }
@@ -1080,6 +1565,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     setTimeout(function () {
       _loadRuntimeConfig();
       NoorAuth.restoreSession();
+      NoorAudioManager.init();
     }, 60);
 
     document.querySelectorAll('.mob-nav a, .mob-nav button').forEach(function (el) {
@@ -1088,11 +1574,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       });
     });
 
-    var savedAdhan = null;
-    try { savedAdhan = localStorage.getItem('adhan_reciter'); } catch (e) { /* ignore */ }
+    populateAdhanReciterSelect();
     var adhanSel = document.getElementById('adhanReciterSel');
     if (adhanSel) {
-      if (savedAdhan) adhanSel.value = savedAdhan;
       adhanSel.addEventListener('change', function () { changeAdhanReciter(this.value); });
     }
 
@@ -1138,7 +1622,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       } else if (action === 'reload') {
         window.location.reload();
       } else if (action === 'go-quran') {
-        window.location.href = 'quran.html';
+        window.location.href = '/pages/quran.html';
       } else if (action === 'filter-reset' && typeof window.filterS === 'function') {
         window.filterS('');
       } else if (action === 'open-surah' && typeof window.openS === 'function') {
@@ -1164,17 +1648,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 }
 
 if (typeof window !== 'undefined') {
-  window.doLogout = function () {
-    fetch(`${API_BASE}/auth/logout/`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-    }).catch(function (err) {
+  window.doLogout = async function () {
+    try {
+      await fetch(`${API_BASE}/auth/logout/`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      });
+    } catch (err) {
       console.warn('Backend logout failed or was offline:', err);
-    });
-    NoorAuth.clearSession();
-    var isInPages = window.location.pathname.includes('/pages/');
-    window.location.href = isInPages ? 'login.html' : 'pages/login.html';
+    } finally {
+      NoorAuth.clearSession();
+      var isInPages = window.location.pathname.includes('/pages/');
+      window.location.href = isInPages ? 'login.html' : 'pages/login.html';
+    }
   };
 
   // ── LANGUAGE MENU (CSP-safe class styling) ──
@@ -1195,7 +1682,7 @@ if (typeof window !== 'undefined') {
       { code: 'uz', label: "O'zbek 🇺🇿" }
     ];
     var saved = 'en';
-    try { saved = localStorage.getItem('lang') || 'en'; } catch (e) { /* ignore */ }
+    try { saved = localStorage.getItem('lang') || 'en'; } catch (_e) { /* ignore */ }
     langs.forEach(function (l) {
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -1229,7 +1716,7 @@ function parseJwt(token) {
       return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
     }).join(''));
     return JSON.parse(jsonPayload);
-  } catch (e) {
+  } catch (_e) {
     return null;
   }
 }
@@ -1259,7 +1746,7 @@ if (typeof window !== 'undefined') {
     if ((!token || !isTokenValid(token, 30)) && NoorAuth.isAuthenticated()) {
       try {
         token = await NoorAuth.refreshAccessToken();
-      } catch (e) {
+      } catch (_e) {
         token = null;
       }
     }
@@ -1281,7 +1768,7 @@ if (typeof window !== 'undefined') {
           headers['Authorization'] = `Bearer ${newToken}`;
           res = await fetch(url, Object.assign({}, fetchOpts, { headers: headers }));
         }
-      } catch (e) {
+      } catch (_e) {
         NoorAuth.clearSession();
       }
     }
@@ -1389,7 +1876,7 @@ window.shareAyah = async function(surahNum, ayahNum, arText, trText) {
         url: shareUrl
       });
       return;
-    } catch (e) {
+    } catch (_e) {
       // User dismissed or share error
     }
   }
@@ -1397,7 +1884,7 @@ window.shareAyah = async function(surahNum, ayahNum, arText, trText) {
   try {
     await navigator.clipboard.writeText(shareText);
     showToast('Ayah copied to clipboard! 📋', 'success');
-  } catch (e) {
+  } catch (_e) {
     var ta = document.createElement('textarea');
     ta.value = shareText;
     document.body.appendChild(ta);
@@ -1410,8 +1897,8 @@ window.shareAyah = async function(surahNum, ayahNum, arText, trText) {
 }
 
 // ── READING CONTROLS ──
-var _currentFontSize = (typeof localStorage !== 'undefined' ? parseFloat(localStorage.getItem('quran_font_size')) : 0) || 1.8;
-var _currentViewMode = (typeof localStorage !== 'undefined' && localStorage.getItem('quran_view_mode')) || 'both';
+var _currentFontSize = parseFloat(NoorStorage.get('quran_font_size', 1.8)) || 1.8;
+var _currentViewMode = NoorStorage.get('quran_view_mode', 'both') || 'both';
 
 function applyReadingSettings() {
   if (typeof document === 'undefined') return;
@@ -1449,34 +1936,55 @@ if (typeof window !== 'undefined') {
   };
 }
 
-// ── ADVANCED AUDIO PLAYER ENGINE (ARCH-01, FUNC-06, PERF-05) ──
+// ── UNIFIED AUDIO PLAYER ENGINE (Single Source of Truth) ──
+var AUDIO_SPEEDS = [0.75, 1, 1.25, 1.5];
+
 var NoorAudioManager = (function() {
-  var AYAHS_PER_SURAH = [
-    7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128, 111, 110, 98, 135,
-    112, 78, 118, 64, 77, 227, 93, 88, 69, 60, 34, 30, 73, 54, 45, 83, 182, 88, 75, 85, 54, 53, 89,
-    59, 37, 35, 38, 29, 18, 45, 60, 49, 62, 55, 78, 96, 29, 22, 24, 13, 14, 11, 11, 18, 12, 12, 30,
-    52, 52, 44, 28, 28, 20, 56, 40, 31, 50, 40, 46, 42, 29, 19, 36, 25, 22, 17, 19, 26, 30, 20, 15,
-    21, 11, 8, 8, 19, 5, 8, 8, 11, 11, 8, 3, 9, 5, 4, 7, 3, 6, 3, 5, 4, 5, 6
-  ];
+  var _savedVol = parseFloat(NoorStorage.get('quran_volume', 0.85));
+  var _savedSpeed = parseFloat(NoorStorage.get('quran_speed', 1));
 
   var state = {
     isPlaying: false,
-    mode: 'ayah', // 'ayah' or 'surah'
+    isLoading: false,
+    isSeeking: false,
+    isMuted: false,
+    mode: 'ayah', // 'ayah' | 'surah'
     surahNum: 1,
     ayahNum: 1,
     reciterId: 'mishary_alafasy',
-    speed: 1,
+    speed: AUDIO_SPEEDS.indexOf(_savedSpeed) !== -1 ? _savedSpeed : 1,
     loopMode: 'off', // 'off' | '1x' | '3x' | 'inf'
     loopCounter: 0,
-    volume: 0.85
+    volume: isNaN(_savedVol) ? 0.85 : Math.max(0, Math.min(1, _savedVol)),
+    currentTime: 0,
+    duration: 0,
   };
 
   var _audio = null;
+  var _preloadAudio = null;
   var _candidateUrls = [];
   var _urlIndex = 0;
   var _requestId = 0;
+  var _initialized = false;
+  var _barDismissed = false;
+  var _pendingSeekFrac = false;
+  var _attemptCleanup = null;
+
+  function _emit(name, detail) {
+    if (typeof document !== 'undefined' && typeof CustomEvent === 'function') {
+      document.dispatchEvent(new CustomEvent(name, { detail: detail || Object.assign({}, state) }));
+    }
+  }
+
+  function _clearAttemptHandlers() {
+    if (_attemptCleanup) {
+      _attemptCleanup();
+      _attemptCleanup = null;
+    }
+  }
 
   function _getAudio() {
+    if (typeof document === 'undefined') return null;
     if (!_audio) {
       _audio = document.getElementById('aud');
       if (!_audio) {
@@ -1484,50 +1992,174 @@ var NoorAudioManager = (function() {
         _audio.id = 'aud';
         document.body.appendChild(_audio);
       }
-      _bindEvents();
+      _audio.preload = 'metadata';
+      _audio.volume = state.volume;
+      _audio.muted = state.isMuted;
+      _bindCoreEvents();
     }
     return _audio;
   }
 
-  function _bindEvents() {
+  function _bindCoreEvents() {
     if (!_audio) return;
     _audio.ontimeupdate = function() {
       _updateProgress();
     };
+    _audio.onloadedmetadata = function() {
+      state.duration = _audio.duration && !isNaN(_audio.duration) ? _audio.duration : 0;
+      _updateProgress();
+      _emit('noor-audio-meta', Object.assign({}, state));
+    };
+    _audio.onwaiting = function() {
+      if (state.isPlaying) {
+        state.isLoading = true;
+        _syncButtons();
+      }
+    };
+    _audio.onplaying = function() {
+      state.isLoading = false;
+      state.isPlaying = true;
+      _syncPlaybackState();
+      _syncButtons();
+    };
+    _audio.onpause = function() {
+      if (!state.isLoading && !_audio.ended && state.isPlaying) {
+        state.isPlaying = false;
+        _syncPlaybackState();
+        _syncUI();
+      }
+    };
     _audio.onended = function() {
+      _pendingSeekFrac = false;
       _handleEnded();
     };
-    _audio.onerror = function() {
-      _tryNextMirror();
-    };
+  }
+
+  function _syncPlaybackState() {
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused';
+      } catch (_e) {
+        /* ignore browsers with partial MediaSession support */
+      }
+    }
+  }
+
+  function _formatTime(sec) {
+    if (isNaN(sec) || sec < 0) return '0:00';
+    var total = Math.floor(sec);
+    var hrs = Math.floor(total / 3600);
+    var m = Math.floor((total % 3600) / 60);
+    var s = total % 60;
+    if (hrs > 0) {
+      return hrs + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    }
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function _updateSliderTrack(slider, pct) {
+    if (slider) {
+      slider.value = pct;
+      slider.style.setProperty('--val', pct + '%');
+    }
   }
 
   function _updateProgress() {
     var a = _audio;
     if (!a) return;
     var cur = a.currentTime || 0;
-    var dur = a.duration || 0;
-    var pct = dur > 0 ? (cur / dur) * 100 : 0;
+    var dur = a.duration && !isNaN(a.duration) ? a.duration : 0;
+    state.currentTime = cur;
+    state.duration = dur;
+    var pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
 
-    var pf = document.getElementById('pf');
-    if (pf) pf.style.width = pct + '%';
+    if (typeof document !== 'undefined') {
+      var pf = document.getElementById('pf');
+      if (pf) pf.style.width = pct + '%';
 
-    var timeNow = document.getElementById('timeNow') || document.getElementById('playerTimeNow');
-    var timeDur = document.getElementById('timeDur') || document.getElementById('playerTimeDur');
-    if (timeNow) timeNow.textContent = _formatTime(cur);
-    if (timeDur && dur > 0) timeDur.textContent = _formatTime(dur);
+      var nowStr = _formatTime(cur);
+      var durStr = dur > 0 ? _formatTime(dur) : null;
+      ['timeNow', 'playerTimeNow'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = nowStr;
+      });
+      if (durStr) {
+        ['timeDur', 'playerTimeDur'].forEach(function(id) {
+          var el = document.getElementById(id);
+          if (el) el.textContent = durStr;
+        });
+      }
 
-    var seekSlider = document.getElementById('seekSlider') || document.getElementById('playerSeekSlider');
-    if (seekSlider && !seekSlider.dataset.dragging) {
-      seekSlider.value = pct;
+      if (!state.isSeeking) {
+        ['seekSlider', 'playerSeekSlider'].forEach(function(id) {
+          var sl = document.getElementById(id);
+          if (sl && !sl.dataset.dragging) _updateSliderTrack(sl, pct);
+        });
+      }
+    }
+
+    _emit('noor-audio-timeupdate', {
+      currentTime: cur,
+      duration: dur,
+      progressPct: pct,
+      isSeeking: state.isSeeking,
+      seekingToFrac: _pendingSeekFrac,
+      surahNum: state.surahNum,
+      ayahNum: state.ayahNum,
+      mode: state.mode,
+    });
+  }
+
+  function _syncButtons() {
+    if (typeof document === 'undefined') return;
+    var icon = state.isLoading ? '⏳' : (state.isPlaying ? '⏸' : '▶');
+    ['plbtn', 'playerPlayBtn'].forEach(function(id) {
+      var btn = document.getElementById(id);
+      if (btn) {
+        btn.textContent = icon;
+        btn.classList.toggle('is-loading', !!state.isLoading);
+        btn.setAttribute('aria-pressed', state.isPlaying ? 'true' : 'false');
+      }
+    });
+    var volIcon = document.getElementById('volIcon');
+    if (volIcon) {
+      var muted = state.isMuted || state.volume === 0;
+      volIcon.textContent = muted ? '🔇' : (state.volume < 0.4 ? '🔉' : '🔊');
+      volIcon.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    }
+    var speedBtn = document.getElementById('speedBtn');
+    if (speedBtn) {
+      speedBtn.textContent = state.speed + (document.getElementById('playerBox') ? '×' : 'x');
+    }
+    var loopBtn = document.getElementById('loopBtn');
+    if (loopBtn) {
+      loopBtn.textContent = state.loopMode === 'off' ? '🔁 Off' : state.loopMode === 'inf' ? '🔁 ∞' : '🔁 ' + state.loopMode;
+      loopBtn.classList.toggle('active', state.loopMode !== 'off');
+      loopBtn.setAttribute('aria-pressed', state.loopMode !== 'off' ? 'true' : 'false');
+    }
+    var repeatBtn = document.getElementById('repeatBtn');
+    if (repeatBtn) {
+      var repOn = state.loopMode === 'inf';
+      repeatBtn.classList.toggle('active', repOn);
+      repeatBtn.title = repOn ? 'Repeat: ON' : 'Repeat: OFF';
+      repeatBtn.setAttribute('aria-pressed', repOn ? 'true' : 'false');
     }
   }
 
-  function _formatTime(sec) {
-    if (isNaN(sec) || sec < 0) return '0:00';
-    var m = Math.floor(sec / 60);
-    var s = Math.floor(sec % 60);
-    return m + ':' + (s < 10 ? '0' : '') + s;
+  function _preloadNextAyah() {
+    if (typeof document === 'undefined' || state.mode !== 'ayah') return;
+    var maxAyahs = getSurahAyahCount(state.surahNum);
+    if (!maxAyahs || state.ayahNum >= maxAyahs || !reciterSupportsAyahAudio(state.reciterId)) return;
+    var nextUrls = getReciterAyahCandidates(state.reciterId, state.surahNum, state.ayahNum + 1);
+    if (!nextUrls.length) return;
+    if (!_preloadAudio) {
+      _preloadAudio = document.createElement('audio');
+      _preloadAudio.preload = 'auto';
+      _preloadAudio.muted = true;
+    }
+    if (_preloadAudio.src !== nextUrls[0]) {
+      _preloadAudio.src = nextUrls[0];
+    }
   }
 
   function _handleEnded() {
@@ -1545,154 +2177,134 @@ var NoorAudioManager = (function() {
     }
     if (state.loopMode === '1x') {
       state.isPlaying = false;
+      state.isLoading = false;
       _syncUI();
       return;
     }
 
-    next();
+    var notCanceled = true;
+    if (typeof document !== 'undefined' && typeof CustomEvent === 'function') {
+      var endedEvt = new CustomEvent('noor-audio-ended', {
+        cancelable: true,
+        detail: Object.assign({}, state),
+      });
+      notCanceled = document.dispatchEvent(endedEvt);
+    }
+    if (notCanceled) {
+      next();
+    }
   }
 
   function _replayCurrent() {
     var a = _getAudio();
-    if (a) {
-      a.currentTime = 0;
-      a.play().then(function() {
-        state.isPlaying = true;
+    if (!a) return;
+    a.currentTime = 0;
+    a.play().then(function() {
+      state.isPlaying = true;
+      state.isLoading = false;
+      _syncUI();
+    }).catch(function(err) {
+      if (err && err.name !== 'AbortError') {
+        state.isPlaying = false;
+        state.isLoading = false;
         _syncUI();
-      }).catch(function(err) {
-        if (err.name !== 'AbortError') {
-          state.isPlaying = false;
-          _syncUI();
-        }
-      });
-    }
-  }
-
-  function _getGlobalAyah(surahNum, ayahNum) {
-    var num = 0;
-    for (var i = 0; i < surahNum - 1; i++) {
-      num += (AYAHS_PER_SURAH[i] || 0);
-    }
-    return num + ayahNum;
+      }
+    });
   }
 
   function _buildCandidates(surahNum, ayahNum, reciterId, mode) {
-    var sPadded = String(surahNum).padStart(3, '0');
-    var aPadded = String(ayahNum).padStart(3, '0');
-    var urls = [];
-
     if (mode === 'ayah') {
-      var globalNum = _getGlobalAyah(surahNum, ayahNum);
-      if (reciterId === 'mishary_alafasy') {
-        urls.push('https://cdn.islamic.network/quran/audio/128/ar.alafasy/' + globalNum + '.mp3');
-        urls.push('https://everyayah.com/data/Alafasy_128kbps/' + sPadded + aPadded + '.mp3');
-        urls.push('https://everyayah.com/data/Alafasy_64kbps/' + sPadded + aPadded + '.mp3');
-      } else if (reciterId === 'abdulbasit') {
-        urls.push('https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/' + sPadded + aPadded + '.mp3');
-        urls.push('https://cdn.islamic.network/quran/audio/64/ar.abdulbasitmurattal/' + globalNum + '.mp3');
-        urls.push('https://everyayah.com/data/Abdul_Basit_Murattal_64kbps/' + sPadded + aPadded + '.mp3');
-      } else if (reciterId === 'ghamdi') {
-        urls.push('https://everyayah.com/data/Ghamadi_40kbps/' + sPadded + aPadded + '.mp3');
-      } else if (reciterId === 'minshawi') {
-        urls.push('https://cdn.islamic.network/quran/audio/128/ar.minshawi/' + globalNum + '.mp3');
-        urls.push('https://everyayah.com/data/Minshawy_Murattal_128kbps/' + sPadded + aPadded + '.mp3');
-      } else if (reciterId === 'maher') {
-        urls.push('https://cdn.islamic.network/quran/audio/128/ar.mahermuaiqly/' + globalNum + '.mp3');
-        urls.push('https://everyayah.com/data/MaherAlMuaiqly128kbps/' + sPadded + aPadded + '.mp3');
-      } else if (reciterId === 'yasser_dosari') {
-        urls.push('https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/' + sPadded + aPadded + '.mp3');
-      } else {
-        urls.push('https://cdn.islamic.network/quran/audio/128/ar.alafasy/' + globalNum + '.mp3');
-        urls.push('https://everyayah.com/data/Alafasy_128kbps/' + sPadded + aPadded + '.mp3');
-      }
-    } else {
-      var recObj = (window.RECITERS || []).find(function(r) { return r.id === reciterId; });
-      var baseServer = recObj ? recObj.server : 'https://server8.mp3quran.net/afs/';
-      var cdnBase = (typeof window !== 'undefined' && window.NQ_AUDIO_CDN_BASE) ? window.NQ_AUDIO_CDN_BASE : '';
-      var CDN_MAP = {
-        abdulbasit: 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/',
-        ghamdi: 'https://cdn.mp3quran.net/audio/saad-ghamdi/r1/',
-        minshawi: 'https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/',
-        maher: 'https://cdn.mp3quran.net/audio/maher-muaiqly/r1/',
-        mishary_alafasy: 'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/',
-        islam_sobhi: 'https://cdn.mp3quran.net/audio/islam-sobhi/r1/',
-        yasser_dosari: 'https://cdn.mp3quran.net/audio/yasser-dosari/r1/',
-        raad_kurdi: 'https://cdn.mp3quran.net/audio/raad-kurdi/r1/'
-      };
-
-      if (cdnBase) {
-        urls.push(cdnBase + reciterId + '/' + sPadded + '.mp3');
-      }
-      if (CDN_MAP[reciterId]) {
-        urls.push(CDN_MAP[reciterId] + sPadded + '.mp3');
-      }
-
-      if (reciterId === 'sherif_mostafa') {
-        urls.push('https://server6.mp3quran.net/shrf/' + sPadded + '.mp3');
-        urls.push('https://download.quranplayermp3.com/quran/mix/Sherif-Mostafa/' + sPadded + '.mp3');
-      } else if (reciterId === 'abdurrahman_mossad') {
-        urls.push('https://server16.mp3quran.net/mossad/' + sPadded + '.mp3');
-        urls.push('https://download.quranplayermp3.com/quran/mix/Abdul-Rahman-Mosad/' + sPadded + '.mp3');
-      } else if (reciterId === 'islam_sobhi') {
-        urls.push('https://server14.mp3quran.net/islam/Rewayat-Hafs-A-n-Assem/' + sPadded + '.mp3');
-        urls.push('https://download.quranplayermp3.com/quran/mix/Islam-Sobhi/' + sPadded + '.mp3');
-      } else if (reciterId === 'raad_kurdi') {
-        urls.push('https://server6.mp3quran.net/kurdi/' + sPadded + '.mp3');
-        urls.push('https://download.quranplayermp3.com/quran/mix/Raad-Al-Kurdi/' + sPadded + '.mp3');
-      }
-
-      var QPM_MAP = {
-        mishary_alafasy: 'https://download.quranplayermp3.com/quran/mix/Mishary-Rashid-Alafasy/',
-        abdulbasit: 'https://download.quranplayermp3.com/quran/mix/Abdul-Basit/',
-        ghamdi: 'https://download.quranplayermp3.com/quran/mix/Saad-Al-Ghamdi/',
-        minshawi: 'https://download.quranplayermp3.com/quran/mix/Mohamed-Siddiq-El-Minshawi/',
-        maher: 'https://download.quranplayermp3.com/quran/mix/Maher-Al-Muaiqly/',
-        yasser_dosari: 'https://download.quranplayermp3.com/quran/mix/Yasser-Al-Dosari/'
-      };
-      if (QPM_MAP[reciterId]) {
-        urls.push(QPM_MAP[reciterId] + sPadded + '.mp3');
-      }
-
-      if (baseServer) {
-        var baseFullUrl = baseServer + sPadded + '.mp3';
-        if (!urls.includes(baseFullUrl)) urls.push(baseFullUrl);
-      }
-      if (reciterId === 'sherif_mostafa' || reciterId === 'abdurrahman_mossad') {
-        var audioDirPrefix = (typeof window !== 'undefined' && window.location && window.location.pathname.includes('/pages/')) ? '../audio/' : 'audio/';
-        urls.push(audioDirPrefix + reciterId + '/' + sPadded + '.mp3');
-      }
+      var ayahUrls = getReciterAyahCandidates(reciterId, surahNum, ayahNum);
+      if (ayahUrls.length) return ayahUrls;
+      return getReciterSurahCandidates(reciterId, surahNum);
     }
-    return urls;
+    return getReciterSurahCandidates(reciterId, surahNum);
   }
 
-  function _playWithCandidates() {
+  function _attemptAt(idx, reqId, autoPlay, seekFractionVal) {
     var a = _getAudio();
-    if (!a || _urlIndex >= _candidateUrls.length) {
+    if (!a || reqId !== _requestId) return;
+
+    _clearAttemptHandlers();
+    _urlIndex = idx;
+
+    if (idx >= _candidateUrls.length) {
+      state.isLoading = false;
       state.isPlaying = false;
       _syncUI();
       if (typeof showToast === 'function') {
         showToast('Audio stream unavailable. Please check your network or try another reciter.', 'warning');
       }
+      _emit('noor-audio-unavailable', Object.assign({}, state));
       return;
     }
 
-    var targetUrl = _candidateUrls[_urlIndex];
-    var thisReq = _requestId;
+    var targetUrl = _candidateUrls[idx];
+    var settled = false;
+    _pendingSeekFrac = !!(seekFractionVal > 0 && seekFractionVal < 1);
+
+    var onMetaSeek = function() {
+      if (reqId !== _requestId) return;
+      if (seekFractionVal > 0 && seekFractionVal < 1 && a.duration && !isNaN(a.duration)) {
+        a.currentTime = seekFractionVal * a.duration;
+      }
+      _pendingSeekFrac = false;
+    };
+
+    var advanceMirror = function() {
+      if (settled || reqId !== _requestId) return;
+      settled = true;
+      _clearAttemptHandlers();
+      _attemptAt(idx + 1, reqId, autoPlay, seekFractionVal);
+    };
+
+    var onError = function() {
+      if (settled || reqId !== _requestId) return;
+      advanceMirror();
+    };
+
+    a.addEventListener('error', onError);
+    if (seekFractionVal > 0 && seekFractionVal < 1) {
+      a.addEventListener('loadedmetadata', onMetaSeek, { once: true });
+    }
+
+    _attemptCleanup = function() {
+      a.removeEventListener('error', onError);
+      a.removeEventListener('loadedmetadata', onMetaSeek);
+    };
+
+    state.isLoading = !!autoPlay;
+    _syncUI();
+
     a.src = targetUrl;
     a.playbackRate = state.speed;
     a.volume = state.volume;
+    a.muted = state.isMuted;
+
+    if (!autoPlay) {
+      state.isLoading = false;
+      state.isPlaying = false;
+      _syncUI();
+      return;
+    }
 
     var p = a.play();
     if (p !== undefined) {
       p.then(function() {
-        if (thisReq !== _requestId) return;
+        if (settled || reqId !== _requestId) return;
+        settled = true;
+        state.isLoading = false;
         state.isPlaying = true;
         _syncUI();
         _updateMediaSession();
+        _preloadNextAyah();
       }).catch(function(err) {
-        if (thisReq !== _requestId) return;
-        if (err.name === 'AbortError') return;
-        if (err.name === 'NotAllowedError') {
+        if (settled || reqId !== _requestId) return;
+        if (err && err.name === 'AbortError') return;
+        if (err && err.name === 'NotAllowedError') {
+          settled = true;
+          _clearAttemptHandlers();
+          state.isLoading = false;
           state.isPlaying = false;
           _syncUI();
           if (typeof showToast === 'function') {
@@ -1700,33 +2312,24 @@ var NoorAudioManager = (function() {
           }
           return;
         }
-        _tryNextMirror();
+        advanceMirror();
       });
-    }
-  }
-
-  function _tryNextMirror() {
-    _urlIndex++;
-    if (_urlIndex < _candidateUrls.length) {
-      _playWithCandidates();
     } else {
-      state.isPlaying = false;
+      settled = true;
+      state.isLoading = false;
+      state.isPlaying = true;
       _syncUI();
-      if (typeof showToast === 'function') {
-        showToast('Audio stream unavailable for this verse.', 'warning');
-      }
     }
   }
 
   function _syncUI() {
-    var plbtn = document.getElementById('plbtn');
-    if (plbtn) plbtn.textContent = state.isPlaying ? '⏸' : '▶';
-
-    var playerPlayBtn = document.getElementById('playerPlayBtn');
-    if (playerPlayBtn) playerPlayBtn.textContent = state.isPlaying ? '⏸' : '▶';
+    _syncButtons();
+    if (typeof document === 'undefined') return;
 
     var abar = document.getElementById('abar');
-    if (abar) abar.classList.add('show');
+    if (abar && !_barDismissed && ((_audio && _audio.src && _audio.src !== window.location.href) || state.isPlaying || state.isLoading)) {
+      abar.classList.add('show');
+    }
 
     var sObj = (window.SURAHS || []).find(function(x) { return x.n === state.surahNum; });
     var rObj = (window.RECITERS || []).find(function(x) { return x.id === state.reciterId; });
@@ -1748,9 +2351,12 @@ var NoorAudioManager = (function() {
         set('arcn', rObj ? rObj.en : '');
         set('nowPlaying', '▶ ' + (rObj ? rObj.en : '') + ' — ' + (sObj ? sObj.en : 'Surah ' + state.surahNum));
       }
+      if (typeof highlightPlayingAyah === 'function') {
+        highlightPlayingAyah(state.ayahNum);
+      }
     }
 
-    document.dispatchEvent(new CustomEvent('noor-audio-statechange', { detail: state }));
+    _emit('noor-audio-statechange', Object.assign({}, state));
   }
 
   function _updateMediaSession() {
@@ -1763,56 +2369,177 @@ var NoorAudioManager = (function() {
     }
   }
 
+  function stageSurah(s, reciterId, seekFrac) {
+    _requestId++;
+    _clearAttemptHandlers();
+    _barDismissed = false;
+    state.mode = 'surah';
+    state.surahNum = s;
+    state.ayahNum = 1;
+    state.currentTime = 0;
+    state.duration = 0;
+    if (reciterId) state.reciterId = reciterId;
+    _candidateUrls = _buildCandidates(s, 1, state.reciterId, 'surah');
+    _urlIndex = 0;
+    _attemptAt(0, _requestId, false, seekFrac || 0);
+  }
+
+  function syncContext(surahNum, ayahNum, reciterId) {
+    if (state.isPlaying || state.isLoading) return false;
+    var a = _getAudio();
+    var targetSurah = parseInt(surahNum, 10) || state.surahNum;
+    var targetAyah = parseInt(ayahNum, 10) || 1;
+    var targetReciter = reciterId || state.reciterId;
+    var changed = targetSurah !== state.surahNum || targetReciter !== state.reciterId;
+
+    state.surahNum = targetSurah;
+    state.ayahNum = targetAyah;
+    state.reciterId = targetReciter;
+    state.mode = reciterSupportsAyahAudio(targetReciter) ? 'ayah' : 'surah';
+
+    if (changed && a && a.src && a.paused) {
+      _requestId++;
+      _clearAttemptHandlers();
+      a.removeAttribute('src');
+      a.load();
+      state.currentTime = 0;
+      state.duration = 0;
+      _updateProgress();
+    }
+    _barDismissed = false;
+    _syncUI();
+    var abar = typeof document !== 'undefined' ? document.getElementById('abar') : null;
+    if (abar) abar.classList.add('show');
+    return true;
+  }
+
   function playAyah(s, a, reciterId) {
+    var maxA = getSurahAyahCount(s) || 1;
+    var targetAyah = Math.max(1, Math.min(maxA, parseInt(a, 10) || 1));
+    var prevReciter = state.reciterId;
+    if (reciterId) state.reciterId = reciterId;
+    _barDismissed = false;
+
+    var hasPerAyah = reciterSupportsAyahAudio(state.reciterId);
+    if (!hasPerAyah) {
+      if (!isSurahAvailableForReciter(state.reciterId, s)) {
+        state.isPlaying = false;
+        state.isLoading = false;
+        _syncUI();
+        if (typeof showToast === 'function') {
+          showToast('This surah is not yet available for this reciter. Choose another surah or a 114-surah reciter.', 'info');
+        }
+        return;
+      }
+      var seekFrac = maxA > 1 && targetAyah > 1 ? Math.min(0.95, (targetAyah - 1) / maxA) : 0;
+      var aud = _getAudio();
+      var sameStream = state.mode === 'surah' && state.surahNum === s && prevReciter === state.reciterId && aud && aud.src && aud.src !== window.location.href && aud.duration;
+      if (sameStream) {
+        state.ayahNum = targetAyah;
+        aud.currentTime = seekFrac * aud.duration;
+        if (aud.paused) {
+          aud.play().catch(function(err) {
+            if (err && err.name !== 'AbortError') {
+              state.isPlaying = false;
+              _syncUI();
+              if (err.name === 'NotAllowedError' && typeof showToast === 'function') {
+                showToast('Tap play to start audio recitation.', 'info');
+              } else {
+                console.warn('Audio resume failed:', err);
+              }
+            }
+          });
+        }
+        state.isPlaying = true;
+        _syncUI();
+        return;
+      }
+      _requestId++;
+      state.mode = 'surah';
+      state.surahNum = s;
+      state.ayahNum = targetAyah;
+      _candidateUrls = _buildCandidates(s, 1, state.reciterId, 'surah');
+      _attemptAt(0, _requestId, true, seekFrac);
+      return;
+    }
+
     _requestId++;
     state.mode = 'ayah';
     state.surahNum = s;
-    state.ayahNum = a;
-    if (reciterId) state.reciterId = reciterId;
-    _candidateUrls = _buildCandidates(s, a, state.reciterId, 'ayah');
-    _urlIndex = 0;
-    _playWithCandidates();
+    state.ayahNum = targetAyah;
+    _candidateUrls = _buildCandidates(s, targetAyah, state.reciterId, 'ayah');
+    _attemptAt(0, _requestId, true, 0);
   }
 
-  function playSurah(s, reciterId) {
+  function playSurah(s, reciterId, seekFrac) {
+    if (reciterId) state.reciterId = reciterId;
+    _barDismissed = false;
+    if (!isSurahAvailableForReciter(state.reciterId, s)) {
+      state.isPlaying = false;
+      state.isLoading = false;
+      _syncUI();
+      if (typeof showToast === 'function') {
+        showToast('This surah is not yet available for this reciter. Choose another surah or a 114-surah reciter.', 'info');
+      }
+      return;
+    }
     _requestId++;
     state.mode = 'surah';
     state.surahNum = s;
     state.ayahNum = 1;
-    if (reciterId) state.reciterId = reciterId;
     _candidateUrls = _buildCandidates(s, 1, state.reciterId, 'surah');
-    _urlIndex = 0;
-    _playWithCandidates();
+    _attemptAt(0, _requestId, true, seekFrac || 0);
   }
 
   function togglePlay() {
     var a = _getAudio();
     if (!a) return;
-    if (state.isPlaying) {
+    _barDismissed = false;
+    if (state.isLoading) {
+      _requestId++;
+      _clearAttemptHandlers();
       a.pause();
       state.isPlaying = false;
+      state.isLoading = false;
+      _syncPlaybackState();
       _syncUI();
-    } else {
-      if (!a.src) {
-        if (state.mode === 'ayah') playAyah(state.surahNum, state.ayahNum, state.reciterId);
-        else playSurah(state.surahNum, state.reciterId);
-        return;
-      }
-      var p = a.play();
-      if (p !== undefined) {
-        p.then(function() {
-          state.isPlaying = true;
-          _syncUI();
-        }).catch(function(err) {
-          state.isPlaying = false;
-          _syncUI();
-          if (err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
-            if (typeof showToast === 'function') {
-              showToast('Playback could not be started.', 'warning');
-            }
+      return;
+    }
+    if (state.isPlaying || !a.paused) {
+      a.pause();
+      state.isPlaying = false;
+      state.isLoading = false;
+      _syncPlaybackState();
+      _syncUI();
+      return;
+    }
+    if (!a.src || a.src === (typeof window !== 'undefined' ? window.location.href : '')) {
+      if (state.mode === 'ayah') playAyah(state.surahNum, state.ayahNum, state.reciterId);
+      else playSurah(state.surahNum, state.reciterId);
+      return;
+    }
+    state.isLoading = true;
+    _syncUI();
+    var p = a.play();
+    if (p !== undefined) {
+      p.then(function() {
+        state.isLoading = false;
+        state.isPlaying = true;
+        _syncPlaybackState();
+        _syncUI();
+      }).catch(function(err) {
+        state.isLoading = false;
+        state.isPlaying = false;
+        _syncPlaybackState();
+        _syncUI();
+        if (err && err.name !== 'AbortError' && err.name !== 'NotAllowedError') {
+          if (_urlIndex + 1 < _candidateUrls.length) {
+            _attemptAt(_urlIndex + 1, _requestId, true, 0);
+          } else if (typeof showToast === 'function') {
+            showToast('Playback could not be started.', 'warning');
           }
-        });
-      }
+        }
+      });
     }
   }
 
@@ -1820,23 +2547,40 @@ var NoorAudioManager = (function() {
     var a = _getAudio();
     if (a) a.pause();
     state.isPlaying = false;
+    state.isLoading = false;
+    _syncPlaybackState();
     _syncUI();
   }
 
+  function dismissBar() {
+    _barDismissed = true;
+    pause();
+    if (typeof document !== 'undefined') {
+      var abar = document.getElementById('abar');
+      if (abar) abar.classList.remove('show');
+    }
+  }
+
   function stop() {
+    _requestId++;
+    _clearAttemptHandlers();
     var a = _getAudio();
     if (a) {
       a.pause();
       a.currentTime = 0;
     }
     state.isPlaying = false;
+    state.isLoading = false;
+    state.currentTime = 0;
+    _syncPlaybackState();
+    _updateProgress();
     _syncUI();
   }
 
   function next() {
-    var sObj = (window.SURAHS || []).find(function(x) { return x.n === state.surahNum; });
-    var maxV = sObj ? (sObj.v || 999) : 999;
-    if (state.mode === 'ayah') {
+    var maxV = getSurahAyahCount(state.surahNum) || 999;
+    var hasReaderList = typeof document !== 'undefined' && !!document.getElementById('alist');
+    if (state.mode === 'ayah' || (hasReaderList && state.ayahNum < maxV)) {
       if (state.ayahNum < maxV) {
         playAyah(state.surahNum, state.ayahNum + 1, state.reciterId);
       } else if (state.surahNum < 114) {
@@ -1849,89 +2593,224 @@ var NoorAudioManager = (function() {
         } else {
           playAyah(state.surahNum + 1, 1, state.reciterId);
         }
+      } else {
+        state.isPlaying = false;
+        _syncUI();
       }
     } else {
-      var surahSel = document.getElementById('surahSel');
-      if (surahSel && surahSel.selectedIndex < surahSel.options.length - 1) {
+      var surahSel = typeof document !== 'undefined' ? document.getElementById('surahSel') : null;
+      if (surahSel && surahSel.options && surahSel.selectedIndex < surahSel.options.length - 1) {
         surahSel.selectedIndex++;
         playSurah(parseInt(surahSel.value, 10), state.reciterId);
-      } else if (state.surahNum < 114) {
-        playSurah(state.surahNum + 1, state.reciterId);
+      } else {
+        var avail = getReciterAvailableSurahs(state.reciterId);
+        var idx = avail.findIndex(function(x) { return x.n === state.surahNum; });
+        if (idx !== -1 && idx + 1 < avail.length) {
+          var nextSurah = avail[idx + 1].n;
+          if (hasReaderList && typeof window !== 'undefined' && typeof window.openS === 'function') {
+            window.openS(nextSurah).then(function() {
+              playSurah(nextSurah, state.reciterId);
+            }).catch(function() {
+              playSurah(nextSurah, state.reciterId);
+            });
+          } else {
+            playSurah(nextSurah, state.reciterId);
+          }
+        } else {
+          state.isPlaying = false;
+          _syncUI();
+        }
       }
     }
   }
 
   function prev() {
-    if (state.mode === 'ayah') {
+    var hasReaderList = typeof document !== 'undefined' && !!document.getElementById('alist');
+    if (state.mode === 'ayah' || (hasReaderList && state.ayahNum > 1)) {
       if (state.ayahNum > 1) {
         playAyah(state.surahNum, state.ayahNum - 1, state.reciterId);
       }
     } else {
-      var surahSel = document.getElementById('surahSel');
-      if (surahSel && surahSel.selectedIndex > 0) {
+      var surahSel = typeof document !== 'undefined' ? document.getElementById('surahSel') : null;
+      if (surahSel && surahSel.options && surahSel.selectedIndex > 0) {
         surahSel.selectedIndex--;
         playSurah(parseInt(surahSel.value, 10), state.reciterId);
-      } else if (state.surahNum > 1) {
-        playSurah(state.surahNum - 1, state.reciterId);
+      } else {
+        var avail = getReciterAvailableSurahs(state.reciterId);
+        var idx = avail.findIndex(function(x) { return x.n === state.surahNum; });
+        if (idx > 0) {
+          var prevSurah = avail[idx - 1].n;
+          if (hasReaderList && typeof window !== 'undefined' && typeof window.openS === 'function') {
+            window.openS(prevSurah).then(function() {
+              playSurah(prevSurah, state.reciterId);
+            }).catch(function() {
+              playSurah(prevSurah, state.reciterId);
+            });
+          } else {
+            playSurah(prevSurah, state.reciterId);
+          }
+        }
       }
     }
   }
 
-  function seek(target) {
+  function seekFraction(frac) {
     var a = _getAudio();
-    if (!a || !a.duration) return;
-    if (target <= 1) {
-      a.currentTime = target * a.duration;
-    } else {
-      a.currentTime = Math.min(target, a.duration);
-    }
+    if (!a || !a.duration || isNaN(a.duration)) return;
+    var f = Math.max(0, Math.min(1, Number(frac) || 0));
+    a.currentTime = f * a.duration;
+    _updateProgress();
+  }
+
+  function seekSeconds(sec) {
+    var a = _getAudio();
+    if (!a || !a.duration || isNaN(a.duration)) return;
+    var t = Math.max(0, Math.min(a.duration, Number(sec) || 0));
+    a.currentTime = t;
+    _updateProgress();
+  }
+
+  function seek(target) {
+    if (target <= 1) seekFraction(target);
+    else seekSeconds(target);
+  }
+
+  function setSeeking(isSeeking) {
+    state.isSeeking = !!isSeeking;
   }
 
   function setSpeed(rate) {
-    state.speed = rate;
+    state.speed = Number(rate) || 1;
+    NoorStorage.set('quran_speed', state.speed);
     var a = _getAudio();
-    if (a) a.playbackRate = rate;
-    var btn = document.getElementById('speedBtn');
-    if (btn) btn.textContent = rate + 'x';
+    if (a) a.playbackRate = state.speed;
+    _syncButtons();
     if (typeof showToast === 'function') {
-      showToast('Playback speed: ' + rate + 'x', 'info', 1500);
+      showToast('Playback speed: ' + state.speed + '×', 'info', 1500);
     }
   }
 
-  function setLoop(mode) {
+  function setLoop(mode, silent) {
     state.loopMode = mode;
     state.loopCounter = 0;
-    var btn = document.getElementById('loopBtn');
-    if (btn) {
-      btn.textContent = mode === 'off' ? '🔁 Off' : mode === 'inf' ? '🔁 ∞' : '🔁 ' + mode;
-      btn.classList.toggle('active', mode !== 'off');
-    }
-    var labels = { off: 'Loop: Off', '1x': 'Loop: 1x', '3x': 'Repeat 3x', inf: 'Loop: ∞' };
-    if (typeof showToast === 'function') {
+    _syncButtons();
+    var labels = { off: 'Loop: Off', '1x': 'Loop: 1×', '3x': 'Repeat 3×', inf: 'Loop: ∞' };
+    if (!silent && typeof showToast === 'function') {
       showToast(labels[mode] || mode, 'info', 1500);
     }
   }
 
   function setVolume(vol) {
-    state.volume = Math.max(0, Math.min(1, vol));
+    state.volume = Math.max(0, Math.min(1, Number(vol) || 0));
+    if (state.volume > 0 && state.isMuted) state.isMuted = false;
+    NoorStorage.set('quran_volume', state.volume.toFixed(2));
     var a = _getAudio();
-    if (a) a.volume = state.volume;
+    if (a) {
+      a.volume = state.volume;
+      a.muted = state.isMuted;
+    }
+    _syncButtons();
+  }
+
+  function setMuted(muted) {
+    state.isMuted = !!muted;
+    var a = _getAudio();
+    if (a) a.muted = state.isMuted;
+    _syncButtons();
+  }
+
+  function toggleMute() {
+    setMuted(!state.isMuted);
+    return state.isMuted;
+  }
+
+  function _bindSeekDrag(slider) {
+    if (!slider || slider.dataset.dragBound) return;
+    slider.dataset.dragBound = '1';
+    var start = function() {
+      slider.dataset.dragging = '1';
+      state.isSeeking = true;
+    };
+    var end = function() {
+      delete slider.dataset.dragging;
+      state.isSeeking = false;
+    };
+    slider.addEventListener('mousedown', start);
+    slider.addEventListener('touchstart', start, { passive: true });
+    slider.addEventListener('mouseup', end);
+    slider.addEventListener('touchend', end);
+    slider.addEventListener('change', end);
+    slider.addEventListener('input', function() {
+      var pct = Math.max(0, Math.min(100, parseFloat(slider.value) || 0));
+      slider.style.setProperty('--val', pct + '%');
+    });
+  }
+
+  function init() {
+    _getAudio();
+    _syncButtons();
+    if (_initialized || typeof document === 'undefined') return;
+    _initialized = true;
+
+    // Clickable progress bar track (.prog wrapper around .pb)
+    document.querySelectorAll('.abar .prog').forEach(function(progEl) {
+      if (!progEl.querySelector('.pb')) return;
+      progEl.addEventListener('click', function(e) {
+        var pb = progEl.querySelector('.pb') || progEl;
+        var rect = pb.getBoundingClientRect();
+        if (rect.width > 0) {
+          seekFraction((e.clientX - rect.left) / rect.width);
+        }
+      });
+    });
+
+    ['seekSlider', 'playerSeekSlider'].forEach(function(id) {
+      _bindSeekDrag(document.getElementById(id));
+    });
+
+    // Global audio keyboard shortcuts when focus is outside interactive controls
+    document.addEventListener('keydown', function(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target && e.target.closest && e.target.closest('input, textarea, select, button, a, [role="button"], [contenteditable="true"]')) return;
+      var a = _audio || document.getElementById('aud');
+      if (!a || !a.src || a.src === window.location.href) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlay();
+      } else if (e.code === 'ArrowRight' && a.duration) {
+        e.preventDefault();
+        seekSeconds((a.currentTime || 0) + 5);
+      } else if (e.code === 'ArrowLeft' && a.duration) {
+        e.preventDefault();
+        seekSeconds(Math.max(0, (a.currentTime || 0) - 5));
+      } else if (e.key === 'm' || e.key === 'M') {
+        toggleMute();
+      }
+    });
   }
 
   return {
     state: state,
+    stageSurah: stageSurah,
+    syncContext: syncContext,
     playAyah: playAyah,
     playSurah: playSurah,
     togglePlay: togglePlay,
     pause: pause,
+    dismissBar: dismissBar,
     stop: stop,
     next: next,
     prev: prev,
     seek: seek,
+    seekFraction: seekFraction,
+    seekSeconds: seekSeconds,
+    setSeeking: setSeeking,
     setSpeed: setSpeed,
     setLoop: setLoop,
     setVolume: setVolume,
-    init: function() { _getAudio(); }
+    setMuted: setMuted,
+    toggleMute: toggleMute,
+    init: init,
   };
 })();
 if (typeof window !== 'undefined') {
@@ -1951,8 +2830,6 @@ if (typeof window !== 'undefined') {
   };
 }
 
-var AUDIO_SPEEDS = [0.75, 1, 1.25, 1.5];
-
 function updateMediaSession(surahTitle, ayahNum, reciterName) {
   if ('mediaSession' in navigator && window.MediaMetadata) {
     try {
@@ -1965,16 +2842,19 @@ function updateMediaSession(surahTitle, ayahNum, reciterName) {
           { src: '/assets/images/icon-512.png', sizes: '512x512', type: 'image/png' }
         ]
       });
-      navigator.mediaSession.setActionHandler('play', function() { if (typeof window.togPlay === 'function') window.togPlay(); else NoorAudioManager.togglePlay(); });
-      navigator.mediaSession.setActionHandler('pause', function() { if (typeof window.togPlay === 'function') window.togPlay(); else NoorAudioManager.togglePlay(); });
+      navigator.mediaSession.setActionHandler('play', function() {
+        if (!NoorAudioManager.state.isPlaying) {
+          if (typeof window.togPlay === 'function') window.togPlay(); else NoorAudioManager.togglePlay();
+        }
+      });
+      navigator.mediaSession.setActionHandler('pause', function() { NoorAudioManager.pause(); });
       navigator.mediaSession.setActionHandler('previoustrack', function() { if (typeof window.prevA === 'function') window.prevA(); else NoorAudioManager.prev(); });
       navigator.mediaSession.setActionHandler('nexttrack', function() { if (typeof window.nextA === 'function') window.nextA(); else NoorAudioManager.next(); });
       navigator.mediaSession.setActionHandler('seekto', function(details) {
-        var aud = document.getElementById('aud');
-        if (aud && details.seekTime) aud.currentTime = details.seekTime;
+        if (details && typeof details.seekTime === 'number') NoorAudioManager.seekSeconds(details.seekTime);
       });
     } catch (e) {
-      console.warn('Saving local bookmarks failed:', e);
+      console.warn('MediaSession metadata setup failed:', e);
     }
   }
 }
@@ -1991,11 +2871,17 @@ function highlightPlayingAyah(ayahNum) {
 if (typeof window !== 'undefined') window.highlightPlayingAyah = highlightPlayingAyah;
 
 function addBM(s, a) {
+  s = parseInt(s, 10);
+  a = parseInt(a, 10);
+  if (!isValidAyahRef(s, a)) {
+    showToast('Invalid surah or ayah reference', 'warning');
+    return;
+  }
   // Сохраняем локально в localStorage всегда!
   var localBMs;
   try {
     localBMs = JSON.parse(localStorage.getItem('nq_local_bookmarks') || '[]');
-  } catch (e) { localBMs = []; }
+  } catch (_e) { localBMs = []; }
 
   var exists = localBMs.some(function(bm) { return bm.surah_number === s && bm.ayah_number === a; });
   if (!exists) {
@@ -2031,7 +2917,8 @@ function addBM(s, a) {
 
 // ── UNIFIED TOAST SYSTEM (Success, Warning, Error, Info) ──
 function showToast(msg, type, duration) {
-  type = type || 'info';
+  var allowedTypes = ['info', 'success', 'warning', 'error'];
+  type = allowedTypes.indexOf(type) !== -1 ? type : 'info';
   duration = duration !== undefined ? duration : 3500;
 
   var container = document.getElementById('noor-toast-container');
@@ -2039,6 +2926,8 @@ function showToast(msg, type, duration) {
     container = document.createElement('div');
     container.id = 'noor-toast-container';
     container.className = 'noor-toast-container';
+    container.setAttribute('aria-live', 'polite');
+    container.setAttribute('aria-atomic', 'false');
     document.body.appendChild(container);
   }
 
@@ -2051,18 +2940,30 @@ function showToast(msg, type, duration) {
 
   var toast = document.createElement('div');
   toast.className = 'noor-toast toast-' + type;
-  toast.innerHTML = '<span class="noor-toast-icon">' + (icons[type] || '✨') + '</span>' +
-                    '<span class="noor-toast-msg">' + safeHTML(msg) + '</span>' +
-                    '<button class="noor-toast-close" aria-label="Dismiss">&times;</button>';
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
 
-  var closeBtn = toast.querySelector('.noor-toast-close');
+  var iconSpan = document.createElement('span');
+  iconSpan.className = 'noor-toast-icon';
+  iconSpan.textContent = icons[type] || '✨';
+
+  var msgSpan = document.createElement('span');
+  msgSpan.className = 'noor-toast-msg';
+  msgSpan.textContent = msg === undefined || msg === null ? '' : String(msg);
+
+  var closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'noor-toast-close';
+  closeBtn.setAttribute('aria-label', 'Dismiss');
+  closeBtn.textContent = '×';
+
   var dismiss = function() {
     toast.classList.remove('show');
     setTimeout(function() { toast.remove(); }, 300);
   };
-  if (closeBtn) closeBtn.onclick = function(e) { e.stopPropagation(); dismiss(); };
-  toast.onclick = dismiss;
+  closeBtn.addEventListener('click', function(e) { e.stopPropagation(); dismiss(); });
+  toast.addEventListener('click', dismiss);
 
+  toast.append(iconSpan, msgSpan, closeBtn);
   container.appendChild(toast);
   requestAnimationFrame(function() {
     toast.classList.add('show');
@@ -2140,32 +3041,33 @@ function togPlay() {
 
 function stopSurah() {
   NoorAudioManager.stop();
-  closeAudio();
+  NoorAudioManager.dismissBar();
 }
 
 function closeAudio() {
-  var abar = document.getElementById('abar'); if (abar) abar.classList.remove('show');
-  NoorAudioManager.pause();
+  NoorAudioManager.dismissBar();
 }
 
-// updP — progress update for reciters.html seek bar
-function updP() {
-  var aud = document.getElementById('aud'); if (!aud) return;
-  var p = aud.duration ? aud.currentTime / aud.duration * 100 : 0;
-  var sl = document.getElementById('seekSlider'); if (sl) sl.value = p;
-}
 function seekAudio() {
   var sl = document.getElementById('seekSlider');
-  if (sl) NoorAudioManager.seek(parseFloat(sl.value) / 100);
+  if (sl) NoorAudioManager.seekFraction(parseFloat(sl.value) / 100);
 }
-function onEnd() {
-  NoorAudioManager.next();
+if (typeof window !== 'undefined') {
+  window.addBM = addBM;
+  window.quickPlay = quickPlay;
+  window.togPlay = togPlay;
+  window.stopSurah = stopSurah;
+  window.closeAudio = closeAudio;
+  window.seekAudio = seekAudio;
 }
 
 // ── PRAYER PAGE ──
 function loadPrayerBig(userInitiated) {
   var settings = getPrayerSettings();
-  var cacheKey = 'prayer_cache_' + settings.method + '_' + settings.school;
+  var now = new Date();
+  var dateStr = _formatAladhanDate(now);
+  var cacheKey = 'prayer_cache_' + dateStr + '_' + settings.method + '_' + settings.school;
+  var PRAYER_CACHE_TTL = 30 * 60 * 1000;
   var err = function() {
     var lastCoords = null;
     try {
@@ -2176,7 +3078,11 @@ function loadPrayerBig(userInitiated) {
     }
     var la = lastCoords ? lastCoords.lat : 21.3891;
     var lo = lastCoords ? lastCoords.lng : 39.8579;
-    var t = calculateOfflinePrayerTimes(la, lo, new Date(), { method: settings.method, hanafi: settings.hanafi });
+    var t = calculateOfflinePrayerTimes(la, lo, new Date(), {
+      method: settings.method,
+      hanafi: settings.hanafi,
+      timeZone: lastCoords && lastCoords.tz ? lastCoords.tz : undefined
+    });
     set('bft', t.Fajr); set('bst', t.Sunrise); set('bdt', t.Dhuhr);
     set('bat', t.Asr); set('bmt', t.Maghrib); set('bit', t.Isha);
     set('ft', t.Fajr); set('srt', t.Sunrise); set('dt', t.Dhuhr);
@@ -2188,26 +3094,40 @@ function loadPrayerBig(userInitiated) {
     const loc = document.getElementById('locLabel');
     if (loc) loc.textContent = "📍 Calculated offline for last known position";
   };
+  var applyLoaded = function (t, tzLabel) {
+    set('bft', t.Fajr); set('bst', t.Sunrise); set('bdt', t.Dhuhr);
+    set('bat', t.Asr); set('bmt', t.Maghrib); set('bit', t.Isha);
+    set('ft', t.Fajr); set('srt', t.Sunrise); set('dt', t.Dhuhr);
+    set('at', t.Asr); set('mt', t.Maghrib); set('it', t.Isha);
+    updatePrayerCards(t);
+    hlPrayer(t); schedulePrayer(t);
+    const loc = document.getElementById('locLabel');
+    if (loc) loc.textContent = tzLabel ? `📍 Location found · ${tzLabel}` : "📍 Prayer times loaded";
+  };
+  if (!userInitiated) {
+    try {
+      var cachedRaw = localStorage.getItem(cacheKey);
+      if (cachedRaw) {
+        var cachedParsed = JSON.parse(cachedRaw);
+        if (cachedParsed && cachedParsed.data && (Date.now() - cachedParsed.ts < PRAYER_CACHE_TTL)) {
+          applyLoaded(cachedParsed.data, cachedParsed.tz || '');
+          return;
+        }
+      }
+    } catch (_e) { /* ignore cache parse errors */ }
+  }
   var fetchPrayer = function (la, lo) {
-    try { localStorage.setItem('last_coords', JSON.stringify({lat: la, lng: lo})); } catch(e) {
-      console.warn('Error saving last_coords:', e);
-    }
-    fetch(`${API_BASE}/prayer-times/?lat=${la}&lng=${lo}&method=${settings.method}&school=${settings.school}`)
+    _saveLastCoords(la, lo);
+    fetch(`${API_BASE}/prayer-times/?lat=${la}&lng=${lo}&method=${settings.method}&school=${settings.school}&date=${dateStr}`)
       .then(function (r) { return r.json(); }).then(function (d) {
         if (!d || !d.data || !d.data.timings) throw new Error('Invalid prayer data response');
         var t = d.data.timings;
-        try { localStorage.setItem(cacheKey, JSON.stringify({ts: Date.now(), data: t})); } catch(e) {
+        var tzName = (d.data.meta && d.data.meta.timezone) || '';
+        _saveLastCoords(la, lo, tzName);
+        try { localStorage.setItem(cacheKey, JSON.stringify({ts: Date.now(), data: t, tz: tzName})); } catch(e) {
           console.warn('Error saving prayer cache:', e);
         }
-        set('bft', t.Fajr); set('bst', t.Sunrise); set('bdt', t.Dhuhr);
-        set('bat', t.Asr); set('bmt', t.Maghrib); set('bit', t.Isha);
-        set('ft', t.Fajr); set('srt', t.Sunrise); set('dt', t.Dhuhr);
-        set('at', t.Asr); set('mt', t.Maghrib); set('it', t.Isha);
-        updatePrayerCards(t, d.data.date);
-        hlPrayer(t); schedulePrayer(t);
-        const city = (d.data.meta && d.data.meta.timezone) || '';
-        const loc = document.getElementById('locLabel');
-        if (loc) loc.textContent = `📍 Location found · ${city}`;
+        applyLoaded(t, tzName);
       }).catch(err);
   };
   var fb = async function() {
@@ -2238,7 +3158,7 @@ function loadPrayerBig(userInitiated) {
           return fetchPrayer(lc.lat, lc.lng);
         }
       }
-    } catch (e) { /* ignore */ }
+    } catch (_e) { /* ignore */ }
     return err();
   }
   navigator.geolocation.getCurrentPosition(
@@ -2259,9 +3179,9 @@ function updatePrayerCards(t) {
   ];
   prayers.forEach(function (p) {
     var e = document.getElementById(p.id); if (!e) return;
-    var tm = timeMap[p.name]; if (!tm) return;
-    var parts = tm.split(':').map(Number);
-    var h = parts[0], m = parts[1];
+    var mins = _parseHHMMMinutes(timeMap[p.name]);
+    if (isNaN(mins)) { e.classList.remove('now'); return; }
+    var h = Math.floor(mins / 60), m = mins % 60;
     var next = new Date(); next.setHours(h, m, 0, 0);
     var diff = next - now;
     if (diff > 0 && diff < 86400000) { set(p.tip, Math.round(diff / 60000) + 'm left'); e.classList.add('now'); }
@@ -2296,7 +3216,7 @@ function renderNames(names) {
     var div = document.createElement('div'); div.className = 'nc card';
     var meaning = (isRu && n.meaning_ru) ? n.meaning_ru : (n.meaning_en || '');
     var nNum = document.createElement('div'); nNum.className = 'nn2'; nNum.textContent = String(n.num);
-    var nAr = document.createElement('div'); nAr.className = 'na'; nAr.textContent = n.arabic || '';
+    var nAr = document.createElement('div'); nAr.className = 'na'; nAr.lang = 'ar'; nAr.dir = 'rtl'; nAr.textContent = n.arabic || '';
     var nTr = document.createElement('div'); nTr.className = 'nt'; nTr.textContent = n.transliteration || '';
     var nMn = document.createElement('div'); nMn.className = 'nm'; nMn.textContent = meaning;
     div.append(nNum, nAr, nTr, nMn);
@@ -2304,6 +3224,7 @@ function renderNames(names) {
   });
   ng.appendChild(frag);
 }
+if (typeof window !== 'undefined') window.loadNames = loadNames;
 
 if (typeof window !== 'undefined') {
   window.toggleMobileAccount = function() {
@@ -2317,12 +3238,26 @@ if (typeof window !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     calculateOfflinePrayerTimes,
+    resolveCoordsTimeZoneOffset,
+    getTimeZoneOffsetHours,
+    inferTimeZoneFromCoords,
+    cleanQuranText,
+    stripLeadingBasmala,
+    getSurahAyahCount,
+    isValidAyahRef,
     calculateQiblaBearing,
     calculateQiblaDistanceKm,
     toHijri,
     SURAHS,
     RECITERS,
+    RECITER_SURAH_AVAILABILITY,
+    RECITER_AUDIO_MANIFEST,
+    NoorAudioManager,
     getReciterAvailableSurahs,
+    isSurahAvailableForReciter,
+    reciterSupportsAyahAudio,
+    getReciterSurahCandidates,
+    getReciterAyahCandidates,
     parseJwt,
     isTokenValid,
   };

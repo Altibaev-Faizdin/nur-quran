@@ -13,6 +13,7 @@
     "test:math": "node --test tests/math.test.js",
     "test:e2e": "npx playwright test",
     "test:audio": "node scripts/verify-audio.mjs",
+    "test:reciters": "node scripts/verify-reciters.mjs --quick",
     "test": "npm run test:math && npm run test:frontend",
     "version-assets": "node scripts/version-assets.mjs",
     "serve": "python3 backend/manage.py runserver 0.0.0.0:8000"

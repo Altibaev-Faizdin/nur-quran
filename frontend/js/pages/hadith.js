@@ -81,7 +81,15 @@ async function fetchHadithCollection(col) {
   const apiName = API_MAP[col];
   const grid = document.getElementById('hadithGrid');
   if (grid) {
-    grid.innerHTML = `<div class="hadith-loading"><div class="spinner"></div><span>Downloading complete ${window.safeHTML(col.replace('-', ' '))} collection...</span></div>`;
+    grid.innerHTML = '';
+    const loadWrap = document.createElement('div');
+    loadWrap.className = 'hadith-loading';
+    const spinner = document.createElement('div');
+    spinner.className = 'spinner';
+    const textSpan = document.createElement('span');
+    textSpan.textContent = `Downloading complete ${col.replace('-', ' ')} collection...`;
+    loadWrap.append(spinner, textSpan);
+    grid.appendChild(loadWrap);
   }
 
   try {
@@ -108,7 +116,13 @@ async function fetchHadithCollection(col) {
 
     const collection = { ar: arData.hadiths, enMap };
     if (window.NoorDB && window.NoorDB.saveHadiths) {
-      window.NoorDB.saveHadiths(col, { ar: arData.hadiths, enArray: enData.hadiths });
+      const ok = await window.NoorDB.saveHadiths(col, {
+        ar: arData.hadiths,
+        enArray: enData.hadiths,
+      });
+      if (!ok && window.NoorDB.wasQuotaExceeded && window.NoorDB.wasQuotaExceeded()) {
+        window.showToast?.('Storage quota full — hadith loaded in memory only.', 'warning', 4500);
+      }
     }
 
     apiCache[col] = collection;
@@ -212,6 +226,8 @@ async function loadHadiths(page) {
 
     const arEl = document.createElement('div');
     arEl.className = 'hadith-arabic';
+    arEl.lang = 'ar';
+    arEl.dir = 'rtl';
     arEl.textContent = textAr;
     const enEl = document.createElement('div');
     enEl.className = 'hadith-english';
@@ -329,7 +345,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const en = card?.querySelector('.hadith-english')?.textContent || '';
       const text = ar + '\n\n' + en;
       if (navigator.share) {
-        navigator.share({ title: 'Hadith — Noor Al-Quran', text }).catch(() => {});
+        navigator.share({ title: 'Hadith — Noor Al-Quran', text }).catch((err) => {
+          if (err && err.name !== 'AbortError' && navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(() => {
+              window.showToast?.('Hadith copied for sharing! 📋', 'info');
+            });
+          }
+        });
       } else {
         navigator.clipboard?.writeText(text).then(() => {
           window.showToast?.('Hadith copied for sharing! 📋', 'info');

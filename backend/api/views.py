@@ -12,6 +12,7 @@ from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
+from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db import DatabaseError, IntegrityError, connection, transaction
@@ -22,7 +23,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
@@ -40,16 +41,16 @@ API_TIMEOUT = 6.0
 
 # Canonical reciter CDN servers aligned with frontend registry
 MP3QURAN_SERVERS = {
-    "mishary_alafasy": "https://server8.mp3quran.net/afs/",
-    "abdulbasit": "https://server7.mp3quran.net/basit/",
-    "ghamdi": "https://server7.mp3quran.net/s_gmd/",
-    "minshawi": "https://server10.mp3quran.net/minsh/",
-    "maher": "https://server12.mp3quran.net/maher/",
-    "islam_sobhi": "https://server14.mp3quran.net/islam/Rewayat-Hafs-A-n-Assem/",
-    "yasser_dosari": "https://server11.mp3quran.net/yasser/",
+    "mishary_alafasy": "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/",
+    "abdulbasit": "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/",
+    "ghamdi": "https://cdn.mp3quran.net/audio/saad-ghamdi/r1/",
+    "minshawi": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r2/",
+    "maher": "https://cdn.mp3quran.net/audio/maher-muaiqly/r1/",
+    "islam_sobhi": "https://cdn.mp3quran.net/audio/islam-sobhi/r1/",
+    "yasser_dosari": "https://cdn.mp3quran.net/audio/yasser-dosari/r1/",
     "sherif_mostafa": "https://download.quranplayermp3.com/quran/mix/Sherif-Mostafa/",
-    "abdurrahman_mossad": "https://download.quranplayermp3.com/quran/mix/Abdul-Rahman-Mosad/",
-    "raad_kurdi": "https://server6.mp3quran.net/kurdi/",
+    "abdurrahman_mossad": "https://media.way2quran.com/abdul-rahman-musaad/hafs-an-asim/",
+    "raad_kurdi": "https://cdn.mp3quran.net/audio/raad-kurdi/r1/",
 }
 
 
@@ -139,17 +140,16 @@ def surah_detail(request, surah_number: int):
         "uz": "uz.sodik",
     }
     edition = edition_map.get(lang, "en.asad")
-    url = f"{ALQURAN_BASE}/surah/{surah_number}/editions/quran-uthmani,{edition}"
+    url = f"{ALQURAN_BASE}/surah/{surah_number}/editions/quran-uthmani,{edition},en.transliteration"
     data = fetch_external_api(url)
     return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(["GET"])
-@cache_page(60 * 30)
 def prayer_times(request):
     """
     GET /api/prayer-times/?lat=X&lng=Y&method=3&school=0&date=DD-MM-YYYY
-    Get prayer times for given coordinates using aladhan.com with validation.
+    Get prayer times for given coordinates using aladhan.com with validation and normalized cache.
     """
     lat_raw = request.query_params.get("lat", "21.3891")
     lng_raw = request.query_params.get("lng", "39.8579")
@@ -198,18 +198,23 @@ def prayer_times(request):
     else:
         target_date = date.today().strftime("%d-%m-%Y")
 
+    cache_key = f"nq:prayer:{lat:.2f}:{lng:.2f}:{method}:{school}:{target_date}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return Response(cached, status=status.HTTP_200_OK)
+
     url = f"{ALADHAN_BASE}/timings/{target_date}?latitude={lat}&longitude={lng}&method={method}&school={school}"
 
     data = fetch_external_api(url)
+    cache.set(cache_key, data, timeout=60 * 30)
     return Response(data, status=status.HTTP_200_OK)
 
 
 @api_view(["GET"])
-@cache_page(60 * 60 * 12)
 def hijri_date(request):
     """
     GET /api/hijri-date/
-    Return today's Gregorian date converted to Hijri.
+    Return today's Gregorian date converted to Hijri with normalized date cache.
     """
     date_param = request.query_params.get("date", "").strip()
     if date_param:
@@ -222,8 +227,14 @@ def hijri_date(request):
     else:
         target_date = date.today().strftime("%d-%m-%Y")
 
+    cache_key = f"nq:hijri:{target_date}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return Response(cached, status=status.HTTP_200_OK)
+
     url = f"{ALADHAN_BASE}/gToH?date={target_date}"
     data = fetch_external_api(url)
+    cache.set(cache_key, data, timeout=60 * 60 * 12)
     return Response(data, status=status.HTTP_200_OK)
 
 
@@ -1069,11 +1080,26 @@ def public_config(request):
     )
 
 
+MAX_PASSWORD_LENGTH = 128
+
+
 class AuthRateThrottle(AnonRateThrottle):
-    """Strict rate limit on authentication attempts behind reverse proxy."""
+    """Strict rate limit on unauthenticated auth attempts behind reverse proxy."""
 
     rate = "10/min"
     scope = "auth"
+
+
+class AccountMutationThrottle(UserRateThrottle):
+    """Rate limit sensitive authenticated mutations (password change, account deletion)."""
+
+    rate = "10/min"
+    scope = "auth"
+
+    def allow_request(self, request, view):
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return True
+        return super().allow_request(request, view)
 
 
 class RegisterRateThrottle(AnonRateThrottle):
@@ -1083,6 +1109,10 @@ class RegisterRateThrottle(AnonRateThrottle):
     scope = "register"
 
 
+def _dict_payload(request):
+    return request.data if isinstance(request.data, dict) else None
+
+
 class CustomTokenObtainPairView(APIView):
     """Cookie-backed JWT login issuing access token in memory JSON + refresh in httpOnly cookie."""
 
@@ -1090,12 +1120,30 @@ class CustomTokenObtainPairView(APIView):
     throttle_classes: ClassVar[tuple] = (AuthRateThrottle,)
 
     def post(self, request):
-        username = str(request.data.get("username", "")).strip()
-        password = str(request.data.get("password", ""))
+        payload = _dict_payload(request)
+        if payload is None:
+            return Response(
+                {"detail": "Invalid JSON object payload."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        raw_user = payload.get("username", "")
+        raw_pass = payload.get("password", "")
+        if not isinstance(raw_user, str) or not isinstance(raw_pass, str):
+            return Response(
+                {"detail": "Username and password must be strings."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        username = raw_user.strip()
+        password = raw_pass
         if not username or not password:
             return Response(
                 {"detail": "Username and password are required."},
                 status=status.HTTP_400_BAD_REQUEST,
+            )
+        if len(username) > 150 or len(password) > MAX_PASSWORD_LENGTH:
+            return Response(
+                {"detail": "Invalid credentials."},
+                status=status.HTTP_401_UNAUTHORIZED,
             )
 
         user = authenticate(request=request, username=username, password=password)
@@ -1128,7 +1176,7 @@ class CookieTokenRefreshView(APIView):
         raw_refresh = request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
         if not raw_refresh and isinstance(request.data, dict):
             raw_refresh = request.data.get("refresh")
-        if not raw_refresh or not isinstance(raw_refresh, str):
+        if not raw_refresh or not isinstance(raw_refresh, str) or len(raw_refresh) > 2048:
             return Response(
                 {"detail": "Refresh session missing."},
                 status=status.HTTP_401_UNAUTHORIZED,
@@ -1162,9 +1210,26 @@ class CookieTokenRefreshView(APIView):
 @permission_classes([AllowAny])
 @throttle_classes([RegisterRateThrottle])
 def register_user(request):
-    username = str(request.data.get("username", "")).strip()
-    password = str(request.data.get("password", ""))
-    email = str(request.data.get("email", "")).strip()
+    payload = _dict_payload(request)
+    if payload is None:
+        return Response(
+            {"error": "Invalid JSON object payload."}, status=status.HTTP_400_BAD_REQUEST
+        )
+    raw_user = payload.get("username", "")
+    raw_pass = payload.get("password", "")
+    raw_email = payload.get("email", "")
+    if (
+        not isinstance(raw_user, str)
+        or not isinstance(raw_pass, str)
+        or (raw_email is not None and not isinstance(raw_email, str))
+    ):
+        return Response(
+            {"error": "Credentials must be strings."}, status=status.HTTP_400_BAD_REQUEST
+        )
+
+    username = raw_user.strip()
+    password = raw_pass
+    email = (raw_email or "").strip()
 
     if not username or not password:
         return Response(
@@ -1184,6 +1249,10 @@ def register_user(request):
         )
 
     if email:
+        if len(email) > 254:
+            return Response(
+                {"error": "Invalid email address format."}, status=status.HTTP_400_BAD_REQUEST
+            )
         try:
             validate_email(email)
         except DjangoValidationError:
@@ -1191,19 +1260,19 @@ def register_user(request):
                 {"error": "Invalid email address format."}, status=status.HTTP_400_BAD_REQUEST
             )
 
-    if len(password) < 8:
+    if len(password) < 8 or len(password) > MAX_PASSWORD_LENGTH:
         return Response(
-            {"error": "Password must be at least 8 characters long."},
+            {"error": f"Password must be between 8 and {MAX_PASSWORD_LENGTH} characters long."},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if User.objects.filter(username=username).exists():
+    if User.objects.filter(username__iexact=username).exists():
         return Response(
             {"error": "Unable to complete registration with provided credentials."},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if email and User.objects.filter(email=email).exists():
+    if email and User.objects.filter(email__iexact=email).exists():
         return Response(
             {"error": "Unable to complete registration with provided credentials."},
             status=status.HTTP_400_BAD_REQUEST,
@@ -1234,6 +1303,7 @@ def register_user(request):
 
 @api_view(["GET", "DELETE"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([AccountMutationThrottle])
 def user_me(request):
     """
     GET /api/auth/me/ — Return current user profile info.
@@ -1253,8 +1323,9 @@ def user_me(request):
         )
 
     # DELETE: requires confirmation password
-    password = request.data.get("password", "") if isinstance(request.data, dict) else ""
-    if not password:
+    payload = _dict_payload(request)
+    password = payload.get("password", "") if payload is not None else ""
+    if not isinstance(password, str) or not password or len(password) > MAX_PASSWORD_LENGTH:
         return Response(
             {"error": "Password confirmation is required to delete your account."},
             status=status.HTTP_400_BAD_REQUEST,
@@ -1277,14 +1348,26 @@ def user_me(request):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@throttle_classes([AccountMutationThrottle])
 def change_password(request):
     """
     POST /api/auth/password/change/
     Change password, invalidate all existing tokens, and rotate httpOnly cookie.
     """
     user = request.user
-    old_password = request.data.get("old_password", "")
-    new_password = request.data.get("new_password", "")
+    payload = _dict_payload(request)
+    if payload is None:
+        return Response(
+            {"error": "Invalid JSON object payload."}, status=status.HTTP_400_BAD_REQUEST
+        )
+    old_password = payload.get("old_password", "")
+    new_password = payload.get("new_password", "")
+
+    if not isinstance(old_password, str) or not isinstance(new_password, str):
+        return Response(
+            {"error": "Both old_password and new_password must be strings."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     if not old_password or not new_password:
         return Response(
@@ -1292,15 +1375,21 @@ def change_password(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if not user.check_password(old_password):
+    if len(old_password) > MAX_PASSWORD_LENGTH or not user.check_password(old_password):
         return Response(
             {"error": "Current password does not match."},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if len(new_password) < 8:
+    if len(new_password) < 8 or len(new_password) > MAX_PASSWORD_LENGTH:
         return Response(
-            {"error": "New password must be at least 8 characters long."},
+            {"error": f"New password must be between 8 and {MAX_PASSWORD_LENGTH} characters long."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if new_password == old_password:
+        return Response(
+            {"error": "New password must be different from your current password."},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -1337,12 +1426,14 @@ def logout_user(request):
     raw_refresh = request.COOKIES.get(settings.REFRESH_COOKIE_NAME)
     if not raw_refresh and isinstance(request.data, dict):
         raw_refresh = request.data.get("refresh", "")
-    if raw_refresh and isinstance(raw_refresh, str):
+    if raw_refresh and isinstance(raw_refresh, str) and len(raw_refresh) <= 2048:
         try:
             token = RefreshToken(raw_refresh)
             token.blacklist()
-        except Exception:
-            pass
+        except TokenError as exc:
+            logger.debug("Logout received already-invalid or expired refresh token: %s", exc)
+        except Exception as exc:
+            logger.warning("Unexpected error blacklisting token during logout: %s", exc)
     resp = Response({"message": "Logged out successfully."}, status=status.HTTP_200_OK)
     _clear_refresh_cookie(resp)
     return resp

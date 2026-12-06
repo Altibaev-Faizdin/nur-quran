@@ -143,7 +143,40 @@ async function deleteBM(id, s, a) {
   }
 }
 
+function extractApiError(data, fallback) {
+  if (!data || typeof data !== 'object') return fallback;
+  if (Array.isArray(data.error) && data.error.length) return data.error.join(' ');
+  if (typeof data.error === 'string' && data.error) return data.error;
+  if (typeof data.detail === 'string' && data.detail) return data.detail;
+  return fallback;
+}
+
+async function loadAccountProfile() {
+  const metaEl = document.getElementById('accountProfileMeta');
+  if (!metaEl || !window.NoorAuth || !window.NoorAuth.isAuthenticated()) return;
+  try {
+    const res = await window.authFetch(`${window.API_BASE}/auth/me/`);
+    if (!res.ok) return;
+    const me = await res.json();
+    if (!me || !me.username) return;
+    metaEl.textContent = '';
+    const text1 = document.createTextNode('Signed in as ');
+    const strong = document.createElement('strong');
+    strong.textContent = `@${me.username}`;
+    const details = [`${Number(me.bookmarks_count || 0)} synced`];
+    if (me.date_joined) {
+      details.push(`joined ${new Date(me.date_joined).toLocaleDateString()}`);
+    }
+    const text2 = document.createTextNode(` (${details.join(' · ')})`);
+    metaEl.append(text1, strong, text2);
+  } catch (_e) {
+    /* keep static username fallback */
+  }
+}
+
 function initAccountActions() {
+  loadAccountProfile();
+
   const pwForm = document.getElementById('changePasswordForm');
   if (pwForm) {
     pwForm.addEventListener('submit', async (e) => {
@@ -151,8 +184,27 @@ function initAccountActions() {
       const oldPassword = document.getElementById('oldPassword')?.value || '';
       const newPassword = document.getElementById('newPassword')?.value || '';
       const msgEl = document.getElementById('pwMsg');
-      if (!oldPassword || !newPassword) return;
+      const btn = document.getElementById('changePwBtn');
+      const showPwStatus = (text, ok) => {
+        if (!msgEl) return;
+        msgEl.textContent = text;
+        msgEl.className = `${ok ? 'auth-success' : 'auth-error'} show mt-10`;
+      };
 
+      if (!oldPassword || !newPassword) {
+        showPwStatus('Please enter both your current password and a new password.', false);
+        return;
+      }
+      if (newPassword.length < 8 || newPassword.length > 128 || oldPassword.length > 128) {
+        showPwStatus('New password must be between 8 and 128 characters long.', false);
+        return;
+      }
+      if (oldPassword === newPassword) {
+        showPwStatus('New password must be different from your current password.', false);
+        return;
+      }
+
+      if (btn) btn.disabled = true;
       try {
         const res = await window.authFetch(`${window.API_BASE}/auth/password/change/`, {
           method: 'POST',
@@ -168,23 +220,15 @@ function initAccountActions() {
             });
           }
           pwForm.reset();
-          if (msgEl) {
-            msgEl.textContent = 'Password updated cleanly across sessions.';
-            msgEl.className = 'auth-success show mt-10';
-          }
+          showPwStatus('Password updated cleanly across sessions.', true);
           if (typeof window.showToast === 'function') window.showToast('Password updated', 'success');
         } else {
-          const err = data.detail || data.error || 'Could not update password.';
-          if (msgEl) {
-            msgEl.textContent = err;
-            msgEl.className = 'auth-error show mt-10';
-          }
+          showPwStatus(extractApiError(data, 'Could not update password.'), false);
         }
       } catch (_err) {
-        if (msgEl) {
-          msgEl.textContent = 'Network error while updating password.';
-          msgEl.className = 'auth-error show mt-10';
-        }
+        showPwStatus('Network error while updating password.', false);
+      } finally {
+        if (btn) btn.disabled = false;
       }
     });
   }
@@ -195,8 +239,19 @@ function initAccountActions() {
       e.preventDefault();
       const password = document.getElementById('deletePassword')?.value || '';
       const errEl = document.getElementById('deleteMsg');
-      if (!password) return;
+      const btn = document.getElementById('deleteAcctBtn');
+      const showDelErr = (text) => {
+        if (!errEl) return;
+        errEl.textContent = text;
+        errEl.className = 'auth-error show mt-10';
+      };
 
+      if (!password || password.length > 128) {
+        showDelErr('Please enter your current password to confirm account deletion.');
+        return;
+      }
+
+      if (btn) btn.disabled = true;
       try {
         const res = await window.authFetch(`${window.API_BASE}/auth/me/`, {
           method: 'DELETE',
@@ -209,16 +264,12 @@ function initAccountActions() {
           window.location.href = '../index.html';
         } else {
           const data = await res.json().catch(() => ({}));
-          if (errEl) {
-            errEl.textContent = data.detail || data.error || 'Incorrect password or session expired.';
-            errEl.className = 'auth-error show mt-10';
-          }
+          showDelErr(extractApiError(data, 'Incorrect password or session expired.'));
+          if (btn) btn.disabled = false;
         }
       } catch (_err) {
-        if (errEl) {
-          errEl.textContent = 'Network error while deleting account.';
-          errEl.className = 'auth-error show mt-10';
-        }
+        showDelErr('Network error while deleting account.');
+        if (btn) btn.disabled = false;
       }
     });
   }

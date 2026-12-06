@@ -77,18 +77,12 @@ async function verifyReciterUrls() {
     {
       reciter: 'Mishary Alafasy',
       type: 'ayah',
-      candidates: [
-        'https://cdn.islamic.network/quran/audio/128/ar.alafasy/1.mp3',
-        'https://everyayah.com/data/Alafasy_128kbps/001001.mp3',
-      ],
+      candidates: ['https://everyayah.com/data/Alafasy_128kbps/001001.mp3'],
     },
     {
       reciter: 'Abdul Basit',
       type: 'ayah',
-      candidates: [
-        'https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/001001.mp3',
-        'https://cdn.islamic.network/quran/audio/64/ar.abdulbasitmurattal/1.mp3',
-      ],
+      candidates: ['https://everyayah.com/data/Abdul_Basit_Mujawwad_128kbps/001001.mp3'],
     },
     {
       reciter: 'Saad Al-Ghamdi',
@@ -98,55 +92,60 @@ async function verifyReciterUrls() {
     {
       reciter: 'El-Minshawi',
       type: 'ayah',
-      candidates: [
-        'https://cdn.islamic.network/quran/audio/128/ar.minshawi/1.mp3',
-        'https://everyayah.com/data/Minshawy_Murattal_128kbps/001001.mp3',
-      ],
+      candidates: ['https://everyayah.com/data/Minshawy_Mujawwad_192kbps/001001.mp3'],
     },
     {
       reciter: 'Maher Al-Muaiqly',
       type: 'ayah',
-      candidates: [
-        'https://cdn.islamic.network/quran/audio/128/ar.mahermuaiqly/1.mp3',
-        'https://everyayah.com/data/MaherAlMuaiqly128kbps/001001.mp3',
-      ],
+      candidates: ['https://everyayah.com/data/Maher_AlMuaiqly_64kbps/001001.mp3'],
     },
     {
       reciter: 'Yasser Ad-Dossari',
       type: 'ayah',
       candidates: ['https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/001001.mp3'],
     },
-    { reciter: 'Mishary (Surah)', type: 'surah', candidates: ['https://server8.mp3quran.net/afs/001.mp3'] },
     {
-      reciter: 'Abdul Basit (Surah)',
+      reciter: 'Mishary (Surah)',
       type: 'surah',
-      candidates: ['https://server7.mp3quran.net/basit/001.mp3'],
+      candidates: ['https://cdn.mp3quran.net/audio/mishary-alafasy/r1/001.mp3'],
     },
-    { reciter: 'Ghamdi (Surah)', type: 'surah', candidates: ['https://server7.mp3quran.net/s_gmd/001.mp3'] },
     {
-      reciter: 'Islam Sobhi (Surah)',
+      reciter: 'Abdul Basit (Mujawwad)',
       type: 'surah',
-      candidates: ['https://server14.mp3quran.net/islam/Rewayat-Hafs-A-n-Assem/001.mp3'],
+      candidates: ['https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/001.mp3'],
+    },
+    {
+      reciter: 'Ghamdi (Surah)',
+      type: 'surah',
+      candidates: ['https://cdn.mp3quran.net/audio/saad-ghamdi/r1/001.mp3'],
+    },
+    {
+      reciter: 'Islam Sobhi (Surah 36 & 45)',
+      type: 'surah',
+      candidates: [
+        'https://cdn.mp3quran.net/audio/islam-sobhi/r1/036.mp3',
+        'https://server14.mp3quran.net/islam/Rewayat-Hafs-A-n-Assem/045.mp3',
+      ],
     },
     {
       reciter: 'Raad Kurdi (Surah)',
       type: 'surah',
-      candidates: ['https://server6.mp3quran.net/kurdi/001.mp3'],
+      candidates: ['https://cdn.mp3quran.net/audio/raad-kurdi/r1/001.mp3'],
     },
     {
       reciter: 'Sherif Mostafa (Surah 65)',
       type: 'surah',
       candidates: [
-        'https://server6.mp3quran.net/shrf/065.mp3',
         'https://download.quranplayermp3.com/quran/mix/Sherif-Mostafa/065.mp3',
+        'https://archive.org/download/SherifMustafa/065.mp3',
       ],
     },
     {
       reciter: 'Abdurrahman Mossad (Surah 29)',
       type: 'surah',
       candidates: [
-        'https://server16.mp3quran.net/mossad/029.mp3',
         'https://download.quranplayermp3.com/quran/mix/Abdul-Rahman-Mosad/029.mp3',
+        'https://archive.org/download/AbdulrahmanMassaad/029.mp3',
       ],
     },
   ];
@@ -191,14 +190,14 @@ async function verifyAvailabilityJson() {
     console.log(`- ${key}: ${list.length} available surahs`);
   }
 
-  if (data.abdurrahman_mossad.length !== 2) {
-    throw new Error(`Expected mossad to have 2 available surahs, got ${data.abdurrahman_mossad.length}`);
+  if (data.abdurrahman_mossad.length !== 22) {
+    throw new Error(`Expected mossad to have 22 available surahs, got ${data.abdurrahman_mossad.length}`);
   }
-  if (data.sherif_mostafa.length !== 8) {
-    throw new Error(`Expected sherif to have 8 available surahs, got ${data.sherif_mostafa.length}`);
+  if (data.sherif_mostafa.length !== 42) {
+    throw new Error(`Expected sherif to have 42 available surahs, got ${data.sherif_mostafa.length}`);
   }
-  if (data.islam_sobhi.length !== 112) {
-    throw new Error(`Expected sobhi to have 112 available surahs, got ${data.islam_sobhi.length}`);
+  if (data.islam_sobhi.length !== 114) {
+    throw new Error(`Expected sobhi to have 114 available surahs, got ${data.islam_sobhi.length}`);
   }
   console.log('✓ Availability registry numbers validated.\n');
 }

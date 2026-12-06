@@ -23,8 +23,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link id="noorFonts" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@500;700&family=Lato:wght@300;400;700&family=Scheherazade+New:wght@400;700&display=swap" media="print">
-  <link rel="stylesheet" href="shared.css?v=ead49ea1">
-  <link rel="stylesheet" href="css/pages.css?v=42ffd8db">
+  <link rel="stylesheet" href="shared.css?v=53179461">
+  <link rel="stylesheet" href="css/pages.css?v=623f574a">
 </head>
 
 <body>
@@ -72,17 +72,17 @@
   <main id="main-content" class="wrap wrap-pt0">
     <!-- HERO -->
     <section class="hero">
-      <div class="hb">بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ</div>
+      <div class="hb" lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ</div>
       <h1 class="ht">Noor Al-<span>Quran</span></h1>
-      <p class="hs">Light of the Holy Quran</p>
+      <p class="hs" data-i18n="hero_sub">Light of the Holy Quran</p>
       <div class="hdiv"></div>
-      <div class="hay">
+      <div class="hay" lang="ar" dir="rtl">
         إِنَّ هَذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ
-        <div class="hay-ref">"Indeed, this Quran guides to that which is most suitable" — Al-Isra 17:9</div>
+        <div class="hay-ref" dir="ltr" data-i18n="hero_verse_ref">"Indeed, this Quran guides to that which is most suitable" — Al-Isra 17:9</div>
       </div>
       <div class="hbtns">
-        <a href="pages/quran.html" class="btn bp">📖 Read Quran</a>
-        <a href="pages/reciters.html" class="btn bo">🎧 Listen</a>
+        <a href="pages/quran.html" class="btn bp" data-i18n="hero_read_btn">📖 Read Quran</a>
+        <a href="pages/reciters.html" class="btn bo" data-i18n="hero_listen_btn">🎧 Listen</a>
       </div>
     </section>
 
@@ -91,34 +91,39 @@
       <div class="clk">
         <div class="ct" id="ct">00:00:00</div>
         <div class="cd" id="cd">—</div>
-        <div class="ch" id="ch">—</div>
+        <div class="ch" id="ch" lang="ar" dir="rtl">—</div>
       </div>
-      <div class="pi" id="fi"><span class="pn">Fajr</span><span class="pt" id="ft">—:—</span></div>
-      <div class="pi" id="si"><span class="pn">Sunrise</span><span class="pt" id="srt">—:—</span></div>
-      <div class="pi" id="di"><span class="pn">Dhuhr</span><span class="pt" id="dt">—:—</span></div>
-      <div class="pi" id="ai"><span class="pn">Asr</span><span class="pt" id="at">—:—</span></div>
-      <div class="pi" id="mi"><span class="pn">Maghrib</span><span class="pt" id="mt">—:—</span></div>
-      <div class="pi" id="ii"><span class="pn">Isha</span><span class="pt" id="it">—:—</span></div>
-      <button type="button" class="btn bo bsm" data-action="load-prayer">📍 My Location</button>
+      <div class="pi" id="fi"><span class="pn" data-i18n="prayer_fajr">Fajr</span><span class="pt" id="ft">—:—</span></div>
+      <div class="pi" id="si"><span class="pn" data-i18n="prayer_sunrise">Sunrise</span><span class="pt" id="srt">—:—</span></div>
+      <div class="pi" id="di"><span class="pn" data-i18n="prayer_dhuhr">Dhuhr</span><span class="pt" id="dt">—:—</span></div>
+      <div class="pi" id="ai"><span class="pn" data-i18n="prayer_asr">Asr</span><span class="pt" id="at">—:—</span></div>
+      <div class="pi" id="mi"><span class="pn" data-i18n="prayer_maghrib">Maghrib</span><span class="pt" id="mt">—:—</span></div>
+      <div class="pi" id="ii"><span class="pn" data-i18n="prayer_isha">Isha</span><span class="pt" id="it">—:—</span></div>
+      <button type="button" class="btn bo bsm" data-action="load-prayer" data-i18n="prayer_loc_btn">📍 My Location</button>
     </div>
 
     <!-- ADHAN -->
-    <div class="adhan" id="adhan">
+    <div class="adhan" id="adhan" role="status" aria-live="polite">
       <div class="adl">
         <div class="adi">🕌</div>
         <div>
-          <div class="adn" id="adn">Prayer Time</div>
+          <div class="adn" id="adn" data-i18n="adhan_title">Prayer Time</div>
           <div class="ads" id="ads">—</div>
         </div>
       </div>
       <div class="adr">
         <label for="adhanReciterSel" class="sr-only">Adhan reciter</label>
         <select class="adsel" id="adhanReciterSel" aria-label="Adhan reciter">
-          <option value="mishary_alafasy">Mishary Alafasy</option>
-          <option value="abdulbasit">Abdul Basit</option>
+          <option value="abdulbasit">Abdul Basit Abd us-Samad</option>
           <option value="ghamdi">Saad Al-Ghamdi</option>
+          <option value="minshawi">Mohamed Siddiq El-Minshawi</option>
           <option value="maher">Maher Al Muaiqly</option>
-          <option value="minshawi">El-Minshawi</option>
+          <option value="mishary_alafasy">Mishary Alafasy</option>
+          <option value="islam_sobhi">Islam Sobhi</option>
+          <option value="yasser_dosari">Yasser Al-Dosari</option>
+          <option value="sherif_mostafa">Sherif Mostafa</option>
+          <option value="abdurrahman_mossad">Abdurrahman Mossad</option>
+          <option value="raad_kurdi">Raad Mohammad Al Kurdi</option>
         </select>
         <button type="button" class="adcl" data-action="close-adhan" aria-label="Close adhan">✕</button>
       </div>
@@ -127,7 +132,7 @@
 
   <footer>
     <div class="fl">Noor Al-Quran · نور القرآن</div>
-    <div class="fa">وَنُنَزِّلُ مِنَ الْقُرْآنِ مَا هُوَ شِفَاءٌ وَرَحْمَةٌ لِّلْمُؤْمِنِينَ</div>
+    <div class="fa" lang="ar" dir="rtl">وَنُنَزِّلُ مِنَ الْقُرْآنِ مَا هُوَ شِفَاءٌ وَرَحْمَةٌ لِّلْمُؤْمِنِينَ</div>
     <div class="fc" data-i18n="footer_text">Free Forever · No Ads · Made with ❤️ for the Ummah</div>
     <div class="fc fc-links">
       <a href="pages/privacy.html" data-i18n="footer_privacy">Privacy &amp; Sources</a>
@@ -173,8 +178,8 @@
   </div>
   <div id="sheetOverlay" class="sheet-overlay" data-action="toggle-mobile-account"></div>
 
-  <script defer src="shared.js?v=65896316"></script>
-  <script defer src="i18n.js?v=08602333"></script>
+  <script defer src="shared.js?v=090526ee"></script>
+  <script defer src="i18n.js?v=2946b9c5"></script>
 </body>
 
 </html>

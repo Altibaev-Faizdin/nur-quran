@@ -143,7 +143,12 @@ function shareLocation() {
   }
   const text = `I'm at ${userLat.toFixed(4)}°, ${userLon.toFixed(4)}°. Qibla direction: ${Math.round(calcBearing(userLat, userLon))}°`;
   if (navigator.share) {
-    navigator.share({ title: 'My Qibla Direction', text }).catch(() => {});
+    navigator.share({ title: 'My Qibla Direction', text }).catch((err) => {
+      if (err && err.name !== 'AbortError' && navigator.clipboard) {
+        navigator.clipboard.writeText(text);
+        window.showToast?.('Qibla coordinates copied to clipboard! 📋', 'success');
+      }
+    });
   } else {
     navigator.clipboard?.writeText(text);
     window.showToast?.('Qibla coordinates copied to clipboard! 📋', 'success');

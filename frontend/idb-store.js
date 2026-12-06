@@ -10,6 +10,25 @@
   const DB_VERSION = 1;
 
   let dbPromise = null;
+  let lastErrorName = null;
+
+  function _recordError(err) {
+    lastErrorName = err && err.name ? err.name : 'StorageError';
+  }
+
+  function _clearError() {
+    lastErrorName = null;
+  }
+
+  function _isQuotaErr(err) {
+    return !!(
+      err &&
+      (err.name === 'QuotaExceededError' ||
+        err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+        err.code === 22 ||
+        err.code === 1014)
+    );
+  }
 
   function openDB() {
     if (dbPromise) return dbPromise;
@@ -36,7 +55,10 @@
       };
 
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onerror = () => {
+        dbPromise = null;
+        reject(req.error);
+      };
     });
     return dbPromise;
   }
@@ -46,7 +68,7 @@
       const db = await openDB();
       lang = lang || 'en';
       const key = `${surahNum}_${lang}`;
-      return new Promise((resolve, _reject) => {
+      return new Promise((resolve) => {
         const tx = db.transaction('surahs', 'readonly');
         const store = tx.objectStore('surahs');
         const req = store.get(key);
@@ -59,24 +81,34 @@
   }
 
   async function saveSurah(surahNum, lang, data) {
+    _clearError();
     try {
       const db = await openDB();
       lang = lang || 'en';
       const key = `${surahNum}_${lang}`;
-      return new Promise((resolve, _reject) => {
+      return new Promise((resolve) => {
         const tx = db.transaction('surahs', 'readwrite');
         const store = tx.objectStore('surahs');
         const req = store.put({
           key: key,
           surahNum: parseInt(surahNum, 10),
           lang: lang,
+          schemaVersion: DB_VERSION,
           data: data,
-          updatedAt: Date.now()
+          updatedAt: Date.now(),
         });
         req.onsuccess = () => resolve(true);
-        req.onerror = () => resolve(false);
+        req.onerror = () => {
+          _recordError(req.error || tx.error);
+          resolve(false);
+        };
+        tx.onabort = () => {
+          _recordError(tx.error || req.error || new Error('QuotaExceededError'));
+          resolve(false);
+        };
       });
-    } catch (_e) {
+    } catch (e) {
+      _recordError(e);
       return false;
     }
   }
@@ -91,7 +123,7 @@
         const req = store.getAllKeys();
         req.onsuccess = () => {
           const keys = req.result || [];
-          const count = keys.filter(k => k.endsWith(`_${lang}`)).length;
+          const count = keys.filter((k) => String(k).endsWith(`_${lang}`)).length;
           resolve(count);
         };
         req.onerror = () => resolve(0);
@@ -117,6 +149,7 @@
   }
 
   async function saveHadiths(collection, data) {
+    _clearError();
     try {
       const db = await openDB();
       return new Promise((resolve) => {
@@ -124,13 +157,22 @@
         const store = tx.objectStore('hadiths');
         const req = store.put({
           collection: collection,
+          schemaVersion: DB_VERSION,
           data: data,
-          updatedAt: Date.now()
+          updatedAt: Date.now(),
         });
         req.onsuccess = () => resolve(true);
-        req.onerror = () => resolve(false);
+        req.onerror = () => {
+          _recordError(req.error || tx.error);
+          resolve(false);
+        };
+        tx.onabort = () => {
+          _recordError(tx.error || req.error || new Error('QuotaExceededError'));
+          resolve(false);
+        };
       });
-    } catch (_e) {
+    } catch (e) {
+      _recordError(e);
       return false;
     }
   }
@@ -149,13 +191,23 @@
     return { usageMB: '0', quotaMB: 'Unknown' };
   }
 
+  function getLastError() {
+    return lastErrorName;
+  }
+
+  function wasQuotaExceeded() {
+    return _isQuotaErr({ name: lastErrorName });
+  }
+
   window.NoorDB = {
+    schemaVersion: DB_VERSION,
     getSurah,
     saveSurah,
     getCachedSurahCount,
     getHadiths,
     saveHadiths,
-    getStorageEstimate
+    getStorageEstimate,
+    getLastError,
+    wasQuotaExceeded,
   };
 })();
-

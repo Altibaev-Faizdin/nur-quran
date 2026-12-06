@@ -1,4 +1,4 @@
-// Sacred reference data — preserved verbatim from original shared.js
+// Canonical 99 Names of Allah — synchronized with backend/api/views.py
 const NAMES_OF_ALLAH_DATA = [
   {
     "num": 1,
@@ -152,7 +152,7 @@ const NAMES_OF_ALLAH_DATA = [
     "arabic": "الْخَافِض",
     "transliteration": "Al-Khafid",
     "meaning_en": "The Abaser",
-    "meaning_ru": "Унижающий"
+    "meaning_ru": "Принижающий"
   },
   {
     "num": 23,
@@ -163,17 +163,17 @@ const NAMES_OF_ALLAH_DATA = [
   },
   {
     "num": 24,
-    "arabic": "الْمُعِز",
+    "arabic": "الْمُعِزّ",
     "transliteration": "Al-Mu'izz",
-    "meaning_en": "The Bestower of Honor",
-    "meaning_ru": "Чествующий"
+    "meaning_en": "The Bestower of Honour",
+    "meaning_ru": "Возвеличивающий"
   },
   {
     "num": 25,
-    "arabic": "الْمُذِل",
+    "arabic": "الْمُذِلّ",
     "transliteration": "Al-Mudhill",
-    "meaning_en": "The Humiliator",
-    "meaning_ru": "Унижающий"
+    "meaning_en": "The Dishonourer",
+    "meaning_ru": "Ослабляющий"
   },
   {
     "num": 26,
@@ -200,7 +200,7 @@ const NAMES_OF_ALLAH_DATA = [
     "num": 29,
     "arabic": "الْعَدْل",
     "transliteration": "Al-Adl",
-    "meaning_en": "The Just",
+    "meaning_en": "The Utterly Just",
     "meaning_ru": "Справедливый"
   },
   {
@@ -208,70 +208,70 @@ const NAMES_OF_ALLAH_DATA = [
     "arabic": "اللَّطِيف",
     "transliteration": "Al-Latif",
     "meaning_en": "The Subtle One",
-    "meaning_ru": "Тонкий"
+    "meaning_ru": "Проницательный"
   },
   {
     "num": 31,
     "arabic": "الْخَبِير",
     "transliteration": "Al-Khabir",
     "meaning_en": "The All-Aware",
-    "meaning_ru": "Осведомлённый"
+    "meaning_ru": "Сведущий"
   },
   {
     "num": 32,
     "arabic": "الْحَلِيم",
     "transliteration": "Al-Halim",
-    "meaning_en": "The Forbearing",
-    "meaning_ru": "Терпеливый"
+    "meaning_en": "The Most Forbearing",
+    "meaning_ru": "Кроткий"
   },
   {
     "num": 33,
     "arabic": "الْعَظِيم",
     "transliteration": "Al-Azim",
     "meaning_en": "The Magnificent",
-    "meaning_ru": "Величайший"
+    "meaning_ru": "Великий"
   },
   {
     "num": 34,
     "arabic": "الْغَفُور",
     "transliteration": "Al-Ghafur",
-    "meaning_en": "The Forgiving",
-    "meaning_ru": "Прощающий"
+    "meaning_en": "The Great Forgiver",
+    "meaning_ru": "Многопрощающий"
   },
   {
     "num": 35,
     "arabic": "الشَّكُور",
     "transliteration": "Ash-Shakur",
-    "meaning_en": "The Appreciative",
+    "meaning_en": "The Most Appreciative",
     "meaning_ru": "Благодарный"
   },
   {
     "num": 36,
     "arabic": "الْعَلِيّ",
-    "transliteration": "Al-Ali'",
-    "meaning_en": "The Most High",
+    "transliteration": "Al-Ali",
+    "meaning_en": "The Sublime One",
     "meaning_ru": "Высочайший"
   },
   {
     "num": 37,
     "arabic": "الْكَبِير",
     "transliteration": "Al-Kabir",
-    "meaning_en": "The Most Great",
-    "meaning_ru": "Великий"
+    "meaning_en": "The Greatest",
+    "meaning_ru": "Большой"
   },
   {
     "num": 38,
     "arabic": "الْحَفِيظ",
     "transliteration": "Al-Hafiz",
     "meaning_en": "The Preserver",
-    "meaning_ru": "Хранящий"
+    "meaning_ru": "Оберегающий"
   },
   {
     "num": 39,
     "arabic": "الْمُقِيت",
     "transliteration": "Al-Muqit",
-    "meaning_en": "The Nourisher",
-    "meaning_ru": "Питающий"
+    "meaning_en": "The Sustainer",
+    "meaning_ru": "Поддерживающий"
   },
   {
     "num": 40,
@@ -291,7 +291,7 @@ const NAMES_OF_ALLAH_DATA = [
     "num": 42,
     "arabic": "الْكَرِيم",
     "transliteration": "Al-Karim",
-    "meaning_en": "The Generous",
+    "meaning_en": "The Most Generous",
     "meaning_ru": "Щедрый"
   },
   {
@@ -299,13 +299,13 @@ const NAMES_OF_ALLAH_DATA = [
     "arabic": "الرَّقِيب",
     "transliteration": "Ar-Raqib",
     "meaning_en": "The Watchful",
-    "meaning_ru": "Наблюдающий"
+    "meaning_ru": "Надзирающий"
   },
   {
     "num": 44,
     "arabic": "الْمُجِيب",
     "transliteration": "Al-Mujib",
-    "meaning_en": "The Responsive",
+    "meaning_en": "The Responsive One",
     "meaning_ru": "Отвечающий"
   },
   {
@@ -313,27 +313,27 @@ const NAMES_OF_ALLAH_DATA = [
     "arabic": "الْوَاسِع",
     "transliteration": "Al-Wasi'",
     "meaning_en": "The All-Encompassing",
-    "meaning_ru": "Необъятный"
+    "meaning_ru": "Всеобъемлющий"
   },
   {
     "num": 46,
     "arabic": "الْحَكِيم",
     "transliteration": "Al-Hakim",
-    "meaning_en": "The Wise",
+    "meaning_en": "The All-Wise",
     "meaning_ru": "Мудрый"
   },
   {
     "num": 47,
     "arabic": "الْوَدُود",
     "transliteration": "Al-Wadud",
-    "meaning_en": "The Loving",
+    "meaning_en": "The Most Loving",
     "meaning_ru": "Любящий"
   },
   {
     "num": 48,
     "arabic": "الْمَجِيد",
     "transliteration": "Al-Majid",
-    "meaning_en": "The Most Glorious",
+    "meaning_en": "The Glorious",
     "meaning_ru": "Славный"
   },
   {
@@ -354,7 +354,7 @@ const NAMES_OF_ALLAH_DATA = [
     "num": 51,
     "arabic": "الْحَقّ",
     "transliteration": "Al-Haqq",
-    "meaning_en": "The Truth",
+    "meaning_en": "The Absolute Truth",
     "meaning_ru": "Истина"
   },
   {
@@ -368,7 +368,7 @@ const NAMES_OF_ALLAH_DATA = [
     "num": 53,
     "arabic": "الْقَوِيّ",
     "transliteration": "Al-Qawi",
-    "meaning_en": "The Most Strong",
+    "meaning_en": "The All-Strong",
     "meaning_ru": "Сильный"
   },
   {
@@ -376,13 +376,13 @@ const NAMES_OF_ALLAH_DATA = [
     "arabic": "الْمَتِين",
     "transliteration": "Al-Matin",
     "meaning_en": "The Firm",
-    "meaning_ru": "Твёрдый"
+    "meaning_ru": "Непоколебимый"
   },
   {
     "num": 55,
     "arabic": "الْوَلِيّ",
     "transliteration": "Al-Wali",
-    "meaning_en": "The Protecting Friend",
+    "meaning_en": "The Protecting Associate",
     "meaning_ru": "Покровитель"
   },
   {
@@ -396,35 +396,35 @@ const NAMES_OF_ALLAH_DATA = [
     "num": 57,
     "arabic": "الْمُحْصِي",
     "transliteration": "Al-Muhsi",
-    "meaning_en": "The Counter",
-    "meaning_ru": "Исчисляющий"
+    "meaning_en": "The All-Enumerating",
+    "meaning_ru": "Учитывающий"
   },
   {
     "num": 58,
     "arabic": "الْمُبْدِئ",
     "transliteration": "Al-Mubdi'",
     "meaning_en": "The Originator",
-    "meaning_ru": "Начинающий"
+    "meaning_ru": "Основатель"
   },
   {
     "num": 59,
     "arabic": "الْمُعِيد",
     "transliteration": "Al-Mu'id",
     "meaning_en": "The Restorer",
-    "meaning_ru": "Возобновляющий"
+    "meaning_ru": "Возвращающий"
   },
   {
     "num": 60,
     "arabic": "الْمُحْيِي",
     "transliteration": "Al-Muhyi",
     "meaning_en": "The Giver of Life",
-    "meaning_ru": "Дающий жизнь"
+    "meaning_ru": "Оживляющий"
   },
   {
     "num": 61,
     "arabic": "الْمُمِيت",
     "transliteration": "Al-Mumit",
-    "meaning_en": "The Taker of Life",
+    "meaning_en": "The Bringer of Death",
     "meaning_ru": "Умерщвляющий"
   },
   {
@@ -432,27 +432,27 @@ const NAMES_OF_ALLAH_DATA = [
     "arabic": "الْحَيّ",
     "transliteration": "Al-Hayy",
     "meaning_en": "The Ever-Living",
-    "meaning_ru": "Вечно живой"
+    "meaning_ru": "Живой"
   },
   {
     "num": 63,
     "arabic": "الْقَيُّوم",
     "transliteration": "Al-Qayyum",
-    "meaning_en": "The Self-Subsisting",
-    "meaning_ru": "Самодостаточный"
+    "meaning_en": "The Sustainer of Life",
+    "meaning_ru": "Самосущий"
   },
   {
     "num": 64,
     "arabic": "الْوَاجِد",
     "transliteration": "Al-Wajid",
-    "meaning_en": "The Finder",
+    "meaning_en": "The Perceiver",
     "meaning_ru": "Находящий"
   },
   {
     "num": 65,
     "arabic": "الْمَاجِد",
     "transliteration": "Al-Majid",
-    "meaning_en": "The Noble",
+    "meaning_en": "The Illustrious",
     "meaning_ru": "Благородный"
   },
   {
@@ -464,7 +464,7 @@ const NAMES_OF_ALLAH_DATA = [
   },
   {
     "num": 67,
-    "arabic": "الأَحَد",
+    "arabic": "الْأَحَد",
     "transliteration": "Al-Ahad",
     "meaning_en": "The Unique",
     "meaning_ru": "Единственный"
@@ -473,21 +473,21 @@ const NAMES_OF_ALLAH_DATA = [
     "num": 68,
     "arabic": "الصَّمَد",
     "transliteration": "As-Samad",
-    "meaning_en": "The Eternal",
-    "meaning_ru": "Вечный"
+    "meaning_en": "The Eternal Refuge",
+    "meaning_ru": "Самодостаточный"
   },
   {
     "num": 69,
     "arabic": "الْقَادِر",
     "transliteration": "Al-Qadir",
     "meaning_en": "The Capable",
-    "meaning_ru": "Могущий"
+    "meaning_ru": "Всемогущий"
   },
   {
     "num": 70,
     "arabic": "الْمُقْتَدِر",
     "transliteration": "Al-Muqtadir",
-    "meaning_en": "The Powerful",
+    "meaning_en": "The Omnipotent",
     "meaning_ru": "Всесильный"
   },
   {
@@ -495,25 +495,25 @@ const NAMES_OF_ALLAH_DATA = [
     "arabic": "الْمُقَدِّم",
     "transliteration": "Al-Muqaddim",
     "meaning_en": "The Expediter",
-    "meaning_ru": "Выдвигающий вперёд"
+    "meaning_ru": "Выдвигающий вперед"
   },
   {
     "num": 72,
     "arabic": "الْمُؤَخِّر",
     "transliteration": "Al-Mu'akhkhir",
     "meaning_en": "The Delayer",
-    "meaning_ru": "Откладывающий"
+    "meaning_ru": "Отодвигающий"
   },
   {
     "num": 73,
-    "arabic": "الأَوَّل",
+    "arabic": "الْأَوَّل",
     "transliteration": "Al-Awwal",
     "meaning_en": "The First",
     "meaning_ru": "Первый"
   },
   {
     "num": 74,
-    "arabic": "الآخِر",
+    "arabic": "الْآخِر",
     "transliteration": "Al-Akhir",
     "meaning_en": "The Last",
     "meaning_ru": "Последний"
@@ -529,7 +529,7 @@ const NAMES_OF_ALLAH_DATA = [
     "num": 76,
     "arabic": "الْبَاطِن",
     "transliteration": "Al-Batin",
-    "meaning_en": "The Hidden",
+    "meaning_en": "The Hidden One",
     "meaning_ru": "Скрытый"
   },
   {
@@ -537,27 +537,27 @@ const NAMES_OF_ALLAH_DATA = [
     "arabic": "الْوَالِي",
     "transliteration": "Al-Wali",
     "meaning_en": "The Governor",
-    "meaning_ru": "Правитель"
+    "meaning_ru": "Правящий"
   },
   {
     "num": 78,
     "arabic": "الْمُتَعَالِي",
     "transliteration": "Al-Muta'ali",
-    "meaning_en": "The Most Exalted",
-    "meaning_ru": "Превознесённый"
+    "meaning_en": "The Supremely Exalted",
+    "meaning_ru": "Высочайший"
   },
   {
     "num": 79,
     "arabic": "الْبَرّ",
     "transliteration": "Al-Barr",
     "meaning_en": "The Source of Goodness",
-    "meaning_ru": "Благой"
+    "meaning_ru": "Благочестивый"
   },
   {
     "num": 80,
     "arabic": "التَّوَّاب",
     "transliteration": "At-Tawwab",
-    "meaning_en": "The Ever-Returning",
+    "meaning_en": "The Ever-Pardoning",
     "meaning_ru": "Принимающий покаяние"
   },
   {
@@ -565,41 +565,41 @@ const NAMES_OF_ALLAH_DATA = [
     "arabic": "الْمُنْتَقِم",
     "transliteration": "Al-Muntaqim",
     "meaning_en": "The Avenger",
-    "meaning_ru": "Мститель"
+    "meaning_ru": "Воздающий"
   },
   {
     "num": 82,
     "arabic": "الْعَفُوّ",
     "transliteration": "Al-Afuww",
     "meaning_en": "The Pardoner",
-    "meaning_ru": "Прощающий"
+    "meaning_ru": "Снисходительный"
   },
   {
     "num": 83,
     "arabic": "الرَّؤُوف",
     "transliteration": "Ar-Ra'uf",
-    "meaning_en": "The Compassionate",
+    "meaning_en": "The Most Kind",
     "meaning_ru": "Сострадательный"
   },
   {
     "num": 84,
     "arabic": "مَالِكُ الْمُلْك",
     "transliteration": "Malik-ul-Mulk",
-    "meaning_en": "Owner of All Sovereignty",
+    "meaning_en": "Master of Dominion",
     "meaning_ru": "Владыка царства"
   },
   {
     "num": 85,
-    "arabic": "ذُو الْجَلَالِ وَالإِكْرَام",
-    "transliteration": "Dhul-Jalali-wal-Ikram",
-    "meaning_en": "Lord of Majesty and Generosity",
+    "arabic": "ذُو الْجَلَالِ وَالْإِكْرَام",
+    "transliteration": "Dhul-Jalali wal-Ikram",
+    "meaning_en": "Lord of Glory and Honour",
     "meaning_ru": "Обладатель величия и щедрости"
   },
   {
     "num": 86,
     "arabic": "الْمُقْسِط",
     "transliteration": "Al-Muqsit",
-    "meaning_en": "The Equitable",
+    "meaning_en": "The Just One",
     "meaning_ru": "Справедливый"
   },
   {
@@ -635,13 +635,13 @@ const NAMES_OF_ALLAH_DATA = [
     "arabic": "الضَّارّ",
     "transliteration": "Ad-Darr",
     "meaning_en": "The Distresser",
-    "meaning_ru": "Причиняющий вред"
+    "meaning_ru": "Лишающий"
   },
   {
     "num": 92,
     "arabic": "النَّافِع",
     "transliteration": "An-Nafi'",
-    "meaning_en": "The Benefiter",
+    "meaning_en": "The Benefactor",
     "meaning_ru": "Приносящий пользу"
   },
   {
@@ -656,13 +656,13 @@ const NAMES_OF_ALLAH_DATA = [
     "arabic": "الْهَادِي",
     "transliteration": "Al-Hadi",
     "meaning_en": "The Guide",
-    "meaning_ru": "Ведущий правым путём"
+    "meaning_ru": "Ведущий верным путем"
   },
   {
     "num": 95,
     "arabic": "الْبَدِيع",
     "transliteration": "Al-Badi'",
-    "meaning_en": "The Incomparable",
+    "meaning_en": "The Incomparable Originator",
     "meaning_ru": "Несравненный"
   },
   {
@@ -677,21 +677,24 @@ const NAMES_OF_ALLAH_DATA = [
     "arabic": "الْوَارِث",
     "transliteration": "Al-Warith",
     "meaning_en": "The Inheritor",
-    "meaning_ru": "Наследующий"
+    "meaning_ru": "Наследник"
   },
   {
     "num": 98,
     "arabic": "الرَّشِيد",
     "transliteration": "Ar-Rashid",
-    "meaning_en": "The Rightly Guided",
-    "meaning_ru": "Ведущий истинным путём"
+    "meaning_en": "The Infallible Teacher",
+    "meaning_ru": "Правильный"
   },
   {
     "num": 99,
     "arabic": "الصَّبُور",
     "transliteration": "As-Sabur",
-    "meaning_en": "The Patient",
+    "meaning_en": "The Most Patient",
     "meaning_ru": "Терпеливый"
   }
 ];
-window.NAMES_OF_ALLAH_DATA = NAMES_OF_ALLAH_DATA;
+
+if (typeof window !== 'undefined') {
+  window.NAMES_OF_ALLAH_DATA = NAMES_OF_ALLAH_DATA;
+}
